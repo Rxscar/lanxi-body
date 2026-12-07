@@ -1,0 +1,5 @@
+# bundle patch：cordis 按 name import 包，name 必须写包名（显示名走别处）
+- insert:
+    - id: dsh-lanxi-body
+      name: 'dsh-lanxi-body'
+      config: {}

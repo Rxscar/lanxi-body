@@ -1,0 +1,10 @@
+# Local installation snapshots and backup copies
+install-baseline-*.json
+*.bak-*
+
+# Local dependencies, credentials, and logs
+node_modules/
+.env
+.env.*
+!.env.example
+*.log

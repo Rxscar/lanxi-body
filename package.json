@@ -1,0 +1,12 @@
+{
+  "name": "dsh-lanxi-body",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": { ".": "./index.js", "./client": "./client.js", "./package.json": "./package.json" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=20" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" }, "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-runtime", "@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-ui-settings-plugins"] } },
+  "files": ["index.js", "store.js", "time.js", "body.js", "cycle.js", "libidoCycle.js", "desire.js", "autonomy.js", "thought.js", "pricing.js", "gui.js", "client.js", "cli.mjs", "cordis.patch.yml", "README.md"]
+}
