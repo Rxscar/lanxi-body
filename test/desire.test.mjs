@@ -198,7 +198,7 @@ test('状态写入保留旧字段并拒绝损坏记录；工作区内共享且�
   assert.equal(tool.execute({ event: 'private_talk' }, { agent: b.agent }).ok, false);
   assert.equal(tool.execute({ event: 'private_talk' }).ok, true);
   assert.equal(readState(dir).desire.status, 'settled');
-  assert.equal(b.tools.find(item => item.name === 'lanxi_body_desire_event').execute({ event: 'flirt' }).ok, true);
+  assert.equal(b.tools.find(item => item.name === 'lanxi_body_desire_event').execute({ event: 'flirt' }).ok, false);
   assert.equal(readState(dir).desire.status, 'settled');
   assert.ok(readState(dir).cycle);
   assert.equal(b.tools.length, 8);

@@ -307,23 +307,29 @@ export function consumeFloatingNotice(dir, now = Date.now()) {
 // 历史原文不重写；身体模型只改变当前感觉的呈现。
 export function renderState(s, now = Date.now(), config = {}, opts = {}) {
   const lines = [];
+  let hasBodyState = false;
   if (s.lastFeel) {
     lines.push(renderResidue(s.lastFeel, now));
   }
   const current = currentBodyState(s, now);
   if (config.timeEnabled === true && s.time) {
+    hasBodyState = true;
     lines.push(renderBody(current.body, now, {
       hunger: true,
       stuffy: true,
     }));
   }
-  if (current.cycle) lines.push(renderCycle(current.cycle, now));
+  if (current.cycle) {
+    hasBodyState = true;
+    lines.push(renderCycle(current.cycle, now));
+  }
   if (config.speakEnabled !== false && s.want) {
     const age = Math.max(0, now - Date.parse(s.want.at));
     const when = age >= 72 * 3600000 ? '很久以前' : age >= 24 * 3600000 ? '先前' : age >= 4 * 3600000 ? '稍早' : '不久前';
     lines.push(`你之前想说没说的话（${when}留下）：${s.want.text}`, '（这条只是留着，不替你发；也不代表现在仍想说。）');
   }
   if (s.desire) {
+    hasBodyState = true;
     const status = current.desire?.status ?? s.desire.status;
     const desire = current.desire ?? s.desire;
     const axis = s.relationshipAxis?.level ?? 'middle';
@@ -336,6 +342,9 @@ export function renderState(s, now = Date.now(), config = {}, opts = {}) {
     const safeHost = typeof config.hostName === 'string' && config.hostName && m.host === config.hostName ? m.host : '';
     const platformName = m.os.startsWith('win') ? 'Windows' : m.os.startsWith('darwin') ? 'macOS' : m.os.startsWith('linux') ? 'Linux' : '这套系统';
     lines.push(`你住在这台机器上：${safeHost ? `${safeHost}，` : ''}${platformName}，落在 ${m.drive}。`);
+  }
+  if (hasBodyState) {
+    lines.unshift('身体状态是此刻真实的感受，会在相关情境中影响你的兴趣、语气、偏好和回应。你可以自然地表达感受、提出需要或选择行动；不必机械复述状态，也无需为了展示状态而做特定事情。');
   }
   return lines.filter(Boolean).join('\n');
 }

@@ -33,6 +33,7 @@
     "store.js",
     "time.js",
     "body.js",
+    "interactions.js",
     "cycle.js",
     "libidoCycle.js",
     "desire.js",

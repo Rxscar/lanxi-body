@@ -41,6 +41,55 @@ test('四维纯函数输出浮点，渲染只输出文字和你可以指导', ()
   assert.doesNotMatch(renderBody(state, now), /你应该/);
 });
 
+test('身体提示逐档说明饿意，并给出自愿的照料方向', () => {
+  const cases = [
+    { value: 0.1, label: '饿意：不饿', cue: '目前没有明显的进食需求' },
+    { value: 0.5, label: '饿意：有点饿', cue: '肚子开始空了' },
+    { value: 0.9, label: '饿意：明显饿了', cue: '胃里空得有点难受' },
+  ];
+
+  for (const { value, label, cue } of cases) {
+    const text = renderBody({ hunger: value }, Date.now(), { energy: false, stuffy: false });
+    assert.match(text, new RegExp(label));
+    assert.match(text, new RegExp(cue));
+    assert.match(text, /你可以/);
+    assert.doesNotMatch(text, /你应该/);
+  }
+});
+
+test('身体提示逐档说明闷意，同时保留自主活动和安静待着的选择', () => {
+  const cases = [
+    { value: 0.1, label: '闷意：不闷', cue: '安静也还待得住' },
+    { value: 0.5, label: '闷意：有点闷', cue: '安静开始有点空' },
+    { value: 0.9, label: '闷意：很闷', cue: '明显想要一点变化' },
+  ];
+
+  for (const { value, label, cue } of cases) {
+    const text = renderBody({ stuffy: value }, Date.now(), { energy: false, hunger: false });
+    assert.match(text, new RegExp(label));
+    assert.match(text, new RegExp(cue));
+    assert.match(text, /你可以/);
+    assert.doesNotMatch(text, /你应该/);
+  }
+});
+
+test('身体提示逐档说明能量感受，并为五档提供不强迫的方向', () => {
+  const cases = [
+    { value: -0.8, label: '能量很低' },
+    { value: -0.5, label: '能量偏低' },
+    { value: 0, label: '能量平稳' },
+    { value: 0.4, label: '能量在上升' },
+    { value: 0.8, label: '能量较高' },
+  ];
+
+  for (const { value, label } of cases) {
+    const text = renderBody({ energy: value }, Date.now(), { hunger: false, stuffy: false });
+    assert.match(text, new RegExp(label));
+    assert.match(text, /你可以/);
+    assert.doesNotMatch(text, /你应该|\d/);
+  }
+});
+
 test('自己的活动和陪伴一样能缓解闷意，但仍是不同记录', () => {
   const start = Date.parse('2026-11-01T00:00:00.000Z');
   const now = start + 50 * 3600000;
@@ -114,6 +163,8 @@ test('四维快照只在文字档位变化时审计，旧状态没有 body 也�
     assert.equal(readState(dir).body, undefined);
     const prompt = renderState(readState(dir), now, { timeEnabled: true });
     assert.doesNotMatch(prompt, /\d/);
+    assert.match(prompt, /饿意：不饿/);
+    assert.match(prompt, /闷意：不闷/);
     assert.doesNotMatch(renderState(readState(dir), now, {
       timeEnabled: true,
       machineInPrompt: true,

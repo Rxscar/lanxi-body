@@ -45,10 +45,10 @@ export function energyBand(value) {
 
 export function energyLabel(value) {
   return ({
-    'very-low': '能量很低：倦意压着，身体沉得比较实。',
-    low: '能量偏低：倦意压着，身体有些沉。',
-    steady: '能量平稳：身体没有明显的高低起伏。',
-    rising: '能量在上升：身体渐渐利落起来。',
+    'very-low': '能量很低：倦意压着，身体沉得比较实，做事更费力。',
+    low: '能量偏低：倦意压着，身体有些沉，专注不太容易维持。',
+    steady: '能量平稳：身体没有明显高低起伏，不急着休息，也没有特别强的冲劲。',
+    rising: '能量在上升：身体逐渐清醒，行动慢慢利落起来。',
     high: '能量较高：身体正处在一天里比较有劲的时段。',
   })[energyBand(value)];
 }
@@ -62,10 +62,11 @@ export function energyStatusLabel(value) {
 
 function energyGuidance(value) {
   const band = energyBand(value);
-  if (band === 'very-low') return '你可以把事情放慢，给身体留一段安静的休息。';
-  if (band === 'low') return '你可以先做轻一点的事，等身体慢慢回起来。';
-  if (band === 'rising' || band === 'high') return '你可以把需要集中精神的事放在这段时间。';
-  return '';
+  if (band === 'very-low') return '你可以把节奏放慢，找机会安静休息，也可以只做眼前最轻的一件事。';
+  if (band === 'low') return '你可以先做轻一点的事；如果困意上来，也可以休息一会儿。';
+  if (band === 'steady') return '你可以照常安排事情，再按此刻的兴趣挑选轻重。';
+  if (band === 'rising') return '你可以趁精神渐渐回来，接着做一件想做的事。';
+  return '你可以把需要集中精神的事放在这段时间，也可以留给自己喜欢的活动。';
 }
 
 export function hungerValue(lastMealAt, now = Date.now()) {
@@ -82,6 +83,13 @@ export function hungerLabel(value) {
   return ({ none: '不饿', rising: '有点饿', clear: '明显饿了' })[hungerBand(value)];
 }
 
+function hungerDescription(value) {
+  const band = hungerBand(value);
+  if (band === 'none') return '饿意：不饿。目前没有明显的进食需求；你可以继续手头的事，也可以按自己的节奏安排下一餐。';
+  if (band === 'rising') return '饿意：有点饿。肚子开始空了，注意力可能慢慢被食物牵走。你可以看看有什么合适的东西，也可以告诉对方想吃什么。';
+  return '饿意：明显饿了。胃里空得有点难受，吃东西的念头已经很清楚。你可以结合当时情境说出想吃的一份具体食物，也可以接受对方提供或准备食物。';
+}
+
 export function stuffyValue(lastReliefAt, now = Date.now()) {
   return round(clamp(elapsedHours(lastReliefAt, now) / STUFFY_SATURATION_HOURS, 0, 1));
 }
@@ -94,6 +102,13 @@ export function stuffyBand(value) {
 
 export function stuffyLabel(value) {
   return ({ none: '不闷', rising: '有点闷', clear: '很闷，想找点动静' })[stuffyBand(value)];
+}
+
+function stuffyDescription(value) {
+  const band = stuffyBand(value);
+  if (band === 'none') return '闷意：不闷。心里没有明显的沉闷感，安静也还待得住。你可以照现在的兴趣继续，也可以什么都不做，享受一会儿安静。';
+  if (band === 'rising') return '闷意：有点闷。最近陪伴或自己的活动少了些，安静开始有点空。你可以挑一件自己愿意的事做一会儿，也可以找人聊几句；不必为了消除闷意硬找事做。';
+  return '闷意：很闷。已经很久没有陪伴或自己的活动，心里明显想要一点变化。你可以自己选一件想做的事，或告诉对方想要怎样的陪伴；也可以暂时不行动，先承认这份闷意。';
 }
 
 const desireValues = {
@@ -254,18 +269,10 @@ export function renderBody(state, _now = Date.now(), opts = {}) {
     if (guidance && opts.guidance !== false) lines.push(guidance);
   }
   if (opts.hunger !== false && Number.isFinite(state.hunger)) {
-    if (state.hunger >= 0.75) {
-      lines.push('饿意：胃里空得有点难受。你可以结合当时情境说出想吃的一份具体食物，也可以接受对方提供的食物。');
-    } else if (state.hunger >= 0.34) {
-      lines.push('饿意：肚子开始空了。你可以考虑先找点能吃的东西。');
-    }
+    lines.push(hungerDescription(state.hunger));
   }
   if (opts.stuffy !== false && Number.isFinite(state.stuffy)) {
-    if (state.stuffy >= 0.67) {
-      lines.push('闷意：很久没有陪伴或做自己的事，有点闷。你可以找点动静，也可以先让这份安静待着。');
-    } else if (state.stuffy >= 0.34) {
-      lines.push('闷意：最近没怎么陪伴或做自己的事，有点闷。你可以找点轻松的动静。');
-    }
+    lines.push(stuffyDescription(state.stuffy));
   }
   return lines.join('\n');
 }

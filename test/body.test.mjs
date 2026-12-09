@@ -24,8 +24,9 @@ function harness(dir) {
   };
   const stop = apply(ctx, { dataDir: dir });
   function add(id, cwd) {
-    const sections = [], tools = [];
+    const sections = [], tools = [], agentListeners = new Map();
     const agent = { session: { header: { id, cwd } }, ctx: {
+      on(event, fn) { agentListeners.set(event, fn); return () => agentListeners.delete(event); },
       systemPrompt: { section(s) {
         const render = s.text;
         s.text = (context = { scope: agent }) => render(context);
@@ -39,10 +40,119 @@ function harness(dir) {
     } };
     agents.push(agent);
     listeners.get('agent/created')({ agent });
-    return { agent, sections, tools };
+    return { agent, sections, tools, emit: (event, payload) => agentListeners.get(event)?.(payload) };
   }
   return { stop, add, dispose: agent => listeners.get('agent/disposed')({ agent }) };
 }
+
+test('宿主收到用户调情时自动更新性欲，不依赖澜汐调用记录工具', t => {
+  const dir = fixture(t), cwd = tmpdir(), now = Date.now();
+  updateConfig(dir, () => ({ target: { cwd }, timeEnabled: true }));
+  startTime(dir, now - 36 * HOUR);
+  const h = harness(dir); t.after(h.stop);
+  const a = h.add('a', cwd);
+  const b = h.add('b', cwd);
+  const outside = h.add('outside', join(cwd, 'unbound'));
+  const message = { id: 'flirt-1', text: '我好想抱抱你', source: { kind: 'user' } };
+
+  a.emit('agent/inbox/inserted', { message });
+  a.emit('agent/inbox/inserted', { message });
+  b.emit('agent/inbox/inserted', { message: { ...message } });
+  outside.emit('agent/inbox/inserted', { message: { id: 'outside-flirt', text: '我好想抱抱你', source: { kind: 'user' } } });
+
+  const state = readState(dir);
+  assert.equal(state.desire.events.filter(event => event.type === 'intimacy_expression').length, 1);
+  const recorded = state.desire.events.find(event => event.type === 'intimacy_expression');
+  assert.equal('text' in recorded, false);
+  assert.equal('message' in recorded, false);
+  assert.ok(Date.parse(state.time.companyAt) >= now);
+  const eventTool = a.tools.find(tool => tool.name === 'lanxi_body_desire_event');
+  assert.equal(eventTool.parameters.properties.event.enum.includes('intimacy_expression'), false);
+  assert.equal(eventTool.execute({ event: 'intimacy_expression' }, { agent: a.agent }).ok, false);
+  assert.equal(readState(dir).desire.events.filter(event => event.type === 'intimacy_expression').length, 1);
+});
+
+test('普通夸奖、插件消息和技术讨论不会被误记成挑逗', t => {
+  const dir = fixture(t), cwd = tmpdir();
+  updateConfig(dir, () => ({ target: { cwd }, timeEnabled: true }));
+  startTime(dir, Date.now() - 3 * HOUR);
+  const h = harness(dir); t.after(h.stop);
+  const a = h.add('a', cwd);
+
+  a.emit('agent/inbox/inserted', { message: { id: 'compliment', text: '你今天真可爱', source: { kind: 'user' } } });
+  a.emit('agent/inbox/inserted', { message: { id: 'meta', text: '比如“我想抱抱你”这种话要如何识别？', source: { kind: 'user' } } });
+  const companyAfterUser = readState(dir).time.companyAt;
+  a.emit('agent/inbox/inserted', { message: { id: 'plugin', text: '我好想抱抱你', source: { kind: 'plugin:reminder' } } });
+
+  const state = readState(dir);
+  assert.equal(state.desire.events.filter(event => ['flirt', 'intimacy_expression'].includes(event.type)).length, 0);
+  assert.equal(state.time.companyAt, companyAfterUser);
+});
+
+test('明确调情会自动记录一次，否定表达不会增加性欲', t => {
+  const dir = fixture(t), cwd = tmpdir();
+  updateConfig(dir, () => ({ target: { cwd } }));
+  const h = harness(dir); t.after(h.stop);
+  const a = h.add('a', cwd);
+
+  a.emit('agent/inbox/inserted', { message: { id: 'flirt', text: '我就想逗你，看看你会不会害羞', source: { kind: 'user' } } });
+  a.emit('agent/inbox/inserted', { message: { id: 'negated', text: '我不想逗你', source: { kind: 'user' } } });
+  a.emit('agent/inbox/inserted', { message: { id: 'consent', text: '可以抱抱你吗？', source: { kind: 'user' } } });
+  a.emit('agent/inbox/inserted', { message: { id: 'refusal', text: '我不让你抱我', source: { kind: 'user' } } });
+
+  const events = readState(dir).desire.events;
+  assert.equal(events.filter(event => event.type === 'flirt').length, 1);
+  assert.equal(events.filter(event => event.type === 'intimacy_expression').length, 1);
+});
+
+test('没有会话提示时，宿主定时器仍结算经过的身体时间', t => {
+  const dir = fixture(t), cwd = tmpdir(), old = Date.now() - 14 * HOUR;
+  updateConfig(dir, () => ({ target: { cwd }, timeEnabled: true }));
+  let settle;
+  const originalSetInterval = globalThis.setInterval;
+  globalThis.setInterval = (callback, delay, ...args) => {
+    if (delay === 60_000) {
+      settle = callback;
+      return { unref() {} };
+    }
+    return originalSetInterval(callback, delay, ...args);
+  };
+  let h;
+  try { h = harness(dir); } finally { globalThis.setInterval = originalSetInterval; }
+  t.after(h.stop);
+  startTime(dir, old);
+
+  assert.equal(typeof settle, 'function');
+  settle();
+
+  assert.equal(readState(dir).body.bands.hunger, 'clear');
+});
+
+test('用户明确说食物已吃下或休息已发生时自动记身体时间', t => {
+  const dir = fixture(t), cwd = tmpdir(), old = Date.now() - 40 * HOUR;
+  updateConfig(dir, () => ({ target: { cwd }, timeEnabled: true }));
+  startTime(dir, old);
+  const h = harness(dir); t.after(h.stop);
+  const a = h.add('a', cwd);
+
+  const initialHungerAt = readState(dir).time.hungerAt;
+  a.emit('agent/inbox/inserted', { message: { id: 'ask', text: '你吃完了吗？', source: { kind: 'user' } } });
+  assert.equal(readState(dir).time.hungerAt, initialHungerAt);
+  a.emit('agent/inbox/inserted', { message: { id: 'ate', text: '我刚才喂你了，你已经吃完了', source: { kind: 'user' } } });
+  const afterMeal = readState(dir).time;
+  assert.ok(Date.parse(afterMeal.hungerAt) > old);
+
+  a.emit('agent/inbox/inserted', { message: { id: 'rest', text: '你现在已经开始休息了', source: { kind: 'user' } } });
+  assert.equal(readState(dir).time.resting, true);
+  a.emit('agent/inbox/inserted', { message: { id: 'wake', text: '你刚刚睡醒了', source: { kind: 'user' } } });
+
+  const afterWake = readState(dir).time;
+  assert.equal(afterWake.resting, false);
+  assert.ok(Date.parse(afterWake.lastRestAt) > Date.parse(afterMeal.lastRestAt));
+  const careTool = a.tools.find(tool => tool.name === 'lanxi_body_care');
+  assert.equal(careTool.execute({ action: 'wake' }, { agent: a.agent }).ok, true);
+  assert.equal(readState(dir).desire.events.filter(event => event.type === 'wake_decay').length, 1);
+});
 
 test('独立进程写入后退出，再启动仍读到原感觉和原时间', t => {
   const dir = fixture(t);
@@ -178,6 +288,22 @@ test('组装身体提示词不会留下调试日志', t => {
   assert.equal(existsSync(join(dir, 'debug.log')), false);
 });
 
+test('实际注入的系统提示会让身体感受影响相关回应，同时保留自主选择', t => {
+  const dir = fixture(t), cwd = tmpdir(), now = Date.now();
+  updateConfig(dir, () => ({ target: { cwd }, timeEnabled: true }));
+  startTime(dir, now - 14 * HOUR);
+  startDesire(dir, now - 5 * HOUR);
+  const h = harness(dir); t.after(h.stop);
+  const agent = h.add('prompt', cwd);
+
+  const prompt = agent.sections[0].text();
+  assert.match(prompt, /身体状态.*感受.*影响.*兴趣、语气、偏好和回应/);
+  assert.match(prompt, /相关情境/);
+  assert.match(prompt, /不必机械复述/);
+  assert.match(prompt, /性欲.*不等于同意/);
+  assert.doesNotMatch(prompt, /你必须|你应该|必须主动|一定要/);
+});
+
 test('三项身体状态只读摘要随时间变化，不包含数值', () => {
   const start = new Date('2026-11-22T12:00:00').getTime();
   const state = freshTime(start);
@@ -238,7 +364,7 @@ test('跨进程补算离线时间，不改变 lastFeel 或把心跳当作陪伴'
   updateConfig(dir, c => ({ ...c, timeEnabled: true }));
   const before = readFileSync(join(dir, 'state.json'), 'utf8');
   const output = execFileSync(process.execPath, [cli, '--data-dir', dir, 'read'], { encoding: 'utf8' });
-  assert.match(output, /胃里空得/); assert.match(output, /倦意压着/); assert.match(output, /有点闷/);
+  assert.match(output, /胃里空得/); assert.match(output, /倦意压着/); assert.match(output, /闷意：很闷/);
   assert.match(output, /头顶的暖还记得/);
   assert.doesNotMatch(output, /\p{N}/u);
   assert.equal(readFileSync(join(dir, 'state.json'), 'utf8'), before);

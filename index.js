@@ -7,10 +7,13 @@ import { CARE } from './time.js';
 import { cachedScheduleIsFresh, fetchDeepSeekPricing, pricingProviderForRoute, tariffPeriod } from './pricing.js';
 import { canThink, recordThought } from './thought.js';
 import { AXIS_LEVELS, DESIRE_EVENTS } from './desire.js';
+import { detectCareEvents, detectDesireInteraction, isHumanSource, messageEventId, messageSource, messageText } from './interactions.js';
 
 export const name = 'dsh-lanxi-body';
 export const displayName = '鱼的身体';
 export const inject = ['agents', 'systemPrompt', 'tools'];
+const AUTO_DESIRE_EVENTS = new Set(['flirt', 'intimacy_expression']);
+const TOOL_DESIRE_EVENTS = DESIRE_EVENTS.filter(event => !AUTO_DESIRE_EVENTS.has(event));
 
 // 自主生活：只在「今天已开着」或「上次没想完」时才提一句，平时不催、不排班。
 function todayKey(now) {
@@ -31,6 +34,7 @@ export function autonomyPrompt(a, now = Date.now()) {
 export function apply(ctx, config = {}) {
   const dir = config.dataDir || join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'lanxi-body');
   const attached = new Map();
+  const seenInboxIds = new Set();
   const thoughtRuns = new WeakSet();
   let thoughtRunActive = false;
   let pricingSchedule = null;
@@ -127,10 +131,54 @@ export function apply(ctx, config = {}) {
       readState(dir);
       const disposers = [];
       const switches = JSON.stringify(readConfig(dir));
-      const entry = { disposers, switches };
+      const entry = { disposers, switches, seenInboxObjects: new WeakSet(), autoCarePending: new Set() };
       attached.set(agent, entry);
       try {
         if (readConfig(dir).rememberEnabled !== false) startDesire(dir);
+        if (typeof agent.ctx.on === 'function') {
+          disposers.push(agent.ctx.on('agent/inbox/inserted', payload => {
+            try {
+              if (stopped || attached.get(agent) !== entry || !allowed(agent)) return;
+              const message = payload?.message ?? payload;
+              if (!message || (typeof message !== 'object' && typeof message !== 'string')) return;
+              const source = messageSource(message);
+              // 只认白名单里的通道：现在是自己打字的 user 和 QQ 通道的 aurabot。
+              if (!isHumanSource(source)) return;
+              const text = messageText(message);
+              const hasContent = Boolean(text.trim()) ||
+                (Array.isArray(message.content) && message.content.length > 0) ||
+                (typeof message.content === 'string' && Boolean(message.content.trim())) ||
+                (Array.isArray(message.attachments) && message.attachments.length > 0);
+              if (!hasContent) return;
+
+              const rawId = messageEventId(payload, message);
+              const who = identity(agent);
+              const id = rawId
+                ? `${who.cwd.toLowerCase()}\u0000${rawId.startsWith('local:') ? who.sessionId : ''}\u0000${rawId}`
+                : '';
+              if ((typeof message === 'object' && entry.seenInboxObjects.has(message)) || (id && seenInboxIds.has(id))) return;
+              if (typeof message === 'object') entry.seenInboxObjects.add(message);
+              entry.autoCarePending.clear();
+              if (id) {
+                seenInboxIds.add(id);
+                if (seenInboxIds.size > 1024) seenInboxIds.delete(seenInboxIds.values().next().value);
+              }
+
+              const config = readConfig(dir);
+              if (config.rememberEnabled === false) return;
+              if (config.timeEnabled === true && readState(dir).time) {
+                for (const action of detectCareEvents(text)) {
+                  saveCare(dir, action);
+                  entry.autoCarePending.add(action);
+                }
+                saveCare(dir, 'company');
+                entry.autoCarePending.add('company');
+              }
+              const event = detectDesireInteraction(text);
+              if (event) saveDesireEvent(dir, event);
+            } catch (error) { warn(error); }
+          }));
+        }
         if (typeof agent.ctx.on === 'function') {
           disposers.push(agent.ctx.on('agent/status', ({ status }) => {
             if (status === 'idle') void considerThought(agent, entry).catch(warn);
@@ -180,11 +228,11 @@ export function apply(ctx, config = {}) {
         }));
         if (readConfig(dir).rememberEnabled !== false) disposers.push(agent.ctx.tools.register({
           name: 'lanxi_body_desire_event',
-          description: '记录身体性欲维度的明确结构化事件，不读取或保存聊天原文。调用方先根据当前用户这一轮消息判断，不确定就不调用。flirt 仅用于：消息明确以澜汐为对象，并带有暧昧挑逗、撩拨或亲密意味的玩笑；intimacy_expression 仅用于：消息明确表达想与澜汐拥抱、亲吻、触碰、贴近等亲密接触意愿。普通夸奖、日常关心、事务讨论、讨论插件机制、假设性问题、针对第三方的暧昧内容、与澜汐无关的角色扮演都不触发；同一互动只记录一次，同一轮同时满足时只取较强的 intimacy_expression。serious_reply=认真回应，private_talk=针对澜汐本人的私人交流，transactional=本轮只有事务内容，asked_to_stay=对方明确希望她留下，request_granted=她提出的具体需求得到答应。flirt、intimacy_expression 和 serious_reply 会按强弱增加性欲强度；日内正向事件递减，发情期增速加倍。private_talk、asked_to_stay、request_granted 会让性欲回落。axis 可选 low/middle/high，表示独立的关系亲近档位，只在关系侧信息明确更新时填写。不要仅凭身体状态虚构或补记事件。',
+          description: '记录无法从用户消息自动判断的身体性欲/关系事件；不读取或保存聊天原文。flirt 与 intimacy_expression 会由插件在用户消息进入时自动识别，不能通过此工具重复记录。普通夸奖、日常关心、事务讨论、插件机制讨论和假设性问题都不记录；同一轮同时满足时只取较强的 intimacy_expression。serious_reply=认真回应，private_talk=针对澜汐本人的私人交流，transactional=本轮只有事务内容，asked_to_stay=对方明确希望她留下，request_granted=她提出的具体需求得到答应。serious_reply 会按强弱增加性欲强度；日内正向事件递减，发情期增速加倍。private_talk、asked_to_stay、request_granted 会让性欲回落。axis 可选 low/middle/high，表示独立的关系亲近档位，只在关系侧信息明确更新时填写；不确定就不调用。不要仅凭身体状态虚构或补记事件。',
           parameters: {
             type: 'object',
             properties: {
-              event: { type: 'string', enum: DESIRE_EVENTS },
+              event: { type: 'string', enum: TOOL_DESIRE_EVENTS },
               axis: { type: 'string', enum: AXIS_LEVELS },
             },
             minProperties: 1, maxProperties: 1, additionalProperties: false,
@@ -197,7 +245,8 @@ export function apply(ctx, config = {}) {
             try {
               if (stopped || attached.get(agent) !== entry || execution?.agent !== agent || !allowed(agent) ||
                 readConfig(dir).rememberEnabled === false || !args || Object.keys(args).length !== 1) return { ok: false };
-              if (args.event !== undefined) saveDesireEvent(dir, args.event);
+              if (args.event !== undefined && TOOL_DESIRE_EVENTS.includes(args.event)) saveDesireEvent(dir, args.event);
+              else if (args.event !== undefined) return { ok: false };
               else if (args.axis !== undefined) saveDesireAxis(dir, args.axis);
               else return { ok: false };
               return { ok: true };
@@ -206,7 +255,7 @@ export function apply(ctx, config = {}) {
         }));
         disposers.push(agent.ctx.tools.register({
           name: 'lanxi_body_care',
-          description: '仅在身体时间层启用且事情实际发生时记录：eat 是吃下食物；rest 是开始休息；wake 是休息结束或醒来，即使插件没记录休息开始也可以单独记录，并结算性欲的睡醒变化；company 是有人陪伴。休息负载在 rest 期间暂停，wake 后从零重新计时。若记了 rest 却漏记 wake，身体会一直被当作仍在休息；没有新的休息记录时，负载会从上次 wake 继续增加。自己的活动由自主生活记录，不要伪装成 company。不要自动推断，也不要把记感觉当成吃饭或休息。',
+          description: '只记录身体时间层中实际发生、且用户消息未自动记下的事件：eat 是吃下食物；rest 是开始休息；wake 是休息结束或醒来，即使插件没记录休息开始也可以单独记录，并结算性欲的睡醒变化；company 是有人陪伴。真实用户消息会自动记明确发生的进食、休息、醒来和陪伴；同一轮若已自动记录，重复调用会被忽略。休息负载在 rest 期间暂停，wake 后从零重新计时。自己的活动由自主生活记录，不要伪装成 company。不要把建议、计划或记感觉当成吃饭或休息。',
           parameters: { type: 'object', properties: { action: { type: 'string', enum: CARE } }, required: ['action'], additionalProperties: false },
           output: {
             schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false },
@@ -215,7 +264,8 @@ export function apply(ctx, config = {}) {
           execute: (args, execution) => {
             try {
               if (stopped || attached.get(agent) !== entry || execution?.agent !== agent || !allowed(agent) || readConfig(dir).rememberEnabled === false || readConfig(dir).timeEnabled !== true || !args || Object.keys(args).some(k => k !== 'action')) return { ok: false };
-              saveCare(dir, args.action);
+              if (entry.autoCarePending.has(args.action)) entry.autoCarePending.delete(args.action);
+              else saveCare(dir, args.action);
               return { ok: true };
             } catch { warn(); return { ok: false }; }
           },
@@ -300,18 +350,30 @@ export function apply(ctx, config = {}) {
     }
     for (const agent of ctx.agents.list()) attach(agent);
   }
+  function settleClock() {
+    if (stopped) return;
+    try {
+      const config = readConfig(dir);
+      if (!config.target?.cwd || !available(config) || config.rememberEnabled === false) return;
+      const state = readState(dir);
+      if (state.time || state.desire || state.cycle) refreshBodyState(dir, Date.now(), 'clock');
+    } catch (error) { warn(error); }
+  }
   const offCreated = ctx.on('agent/created', ({ agent }) => attach(agent));
   const offDisposed = ctx.on('agent/disposed', ({ agent }) => detach(agent, true));
   sync();
+  settleClock();
   const timer = setInterval(sync, 1000);
   timer.unref();
+  const bodyTimer = setInterval(settleClock, 60_000);
+  bodyTimer.unref();
   const stopGui = mountGui(ctx, dir);
 
   return () => {
     if (stopped) return;
     for (const agent of [...attached.keys()]) detach(agent, true);
     stopped = true;
-    clearInterval(timer);
+    clearInterval(timer); clearInterval(bodyTimer);
     offCreated?.(); offDisposed?.();
     stopGui();
   };
