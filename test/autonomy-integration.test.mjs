@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply } from '../index.js';
+import { inertFishPetBridge } from './helpers/fishpet.js';
 import { readState, updateConfig } from '../store.js';
 
 test('DSH 自主生活工具支持多项日常活动并把每一段分别留档', t => {
@@ -25,7 +26,7 @@ test('DSH 自主生活工具支持多项日常活动并把每一段分别留档'
   const stop = apply({
     agents: { list: () => [agent] },
     on(name, callback) { events.set(name, callback); return () => events.delete(name); },
-  }, { dataDir: dir });
+  }, { dataDir: dir, fishpetBridge: inertFishPetBridge() });
   t.after(stop);
 
   const begin = tools.get('lanxi_body_autonomy_begin');

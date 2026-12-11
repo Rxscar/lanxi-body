@@ -1,0 +1,378 @@
+<Window x:Class="FishPet.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="鱼的身体 · 桌宠设置" Width="900" Height="650" MinWidth="820" MinHeight="590"
+        WindowStartupLocation="CenterOwner" Background="#0B131C" Foreground="#EAF2F8"
+        FontFamily="Microsoft YaHei UI" FontSize="13" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Card" Color="#121F2B"/>
+        <SolidColorBrush x:Key="CardRaised" Color="#182938"/>
+        <SolidColorBrush x:Key="Muted" Color="#9CB0BF"/>
+        <SolidColorBrush x:Key="Accent" Color="#64D8C5"/>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#DDE9EF"/>
+            <Setter Property="Background" Value="#1B2B38"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#263B49"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#426273"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#20333F"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Foreground" Value="#08201D"/>
+            <Setter Property="Background" Value="#64D8C5"/>
+            <Setter Property="BorderBrush" Value="#64D8C5"/>
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#DDE9EF"/>
+            <Setter Property="Padding" Value="12,11"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemSurface" Background="#14232F" BorderBrush="#203441"
+                                BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#1B2E3A"/>
+                                <Setter TargetName="ItemSurface" Property="BorderBrush" Value="#3B5965"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#193A3D"/>
+                                <Setter TargetName="ItemSurface" Property="BorderBrush" Value="#64D8C5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#182938"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#182938"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="36"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border Width="42" Height="42" CornerRadius="14" Background="#193A3D" VerticalAlignment="Center">
+                <TextBlock Text="鱼" Foreground="{StaticResource Accent}" FontSize="20" FontWeight="Bold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="鱼的身体" FontSize="20" FontWeight="Bold"/>
+                <TextBlock Text="模型 · 动作 · 语音" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
+            </StackPanel>
+            <Button Grid.Column="2" Content="关闭" Style="{StaticResource ActionButton}" Margin="12,0,0,0"
+                    Padding="16,8" Click="Close_Click" VerticalAlignment="Center"/>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="178"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource Card}" CornerRadius="14" Padding="12" Margin="0,0,16,0">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="外观管理" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold"
+                                   Margin="9,7,0,12"/>
+                        <Button x:Name="ModelsNav" Content="模型与大小" Style="{StaticResource NavButton}"
+                                Click="ModelsNav_Click"/>
+                        <Button x:Name="MotionsNav" Content="动作库" Style="{StaticResource NavButton}"
+                                Click="MotionsNav_Click"/>
+                        <TextBlock Text="说话声音" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold"
+                                   Margin="9,10,0,8"/>
+                        <Button x:Name="VoiceNav" Content="语音引擎" Style="{StaticResource NavButton}"
+                                Click="VoiceNav_Click"/>
+                    </StackPanel>
+                    <Border Background="#101B24" CornerRadius="9" Padding="11" VerticalAlignment="Bottom">
+                        <TextBlock Text="模型和动作只保存在这台电脑。身体状态仍由鱼自己掌控。" Foreground="{StaticResource Muted}"
+                                   TextWrapping="Wrap" FontSize="11" LineHeight="17"/>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid x:Name="ModelPage">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.92*"/>
+                        <ColumnDefinition Width="1.08*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="{StaticResource Card}" CornerRadius="14" Padding="16" Margin="0,0,10,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="模型库" FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="选一个模型，再切换到桌面上" Foreground="{StaticResource Muted}" Margin="0,4,0,12"/>
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                                <Button Content="导入模型文件夹…" Style="{StaticResource ActionButton}" Click="ImportModelFolder_Click"/>
+                                <Button Content="导入模型 ZIP…" Style="{StaticResource ActionButton}" Click="ImportModelZip_Click" Margin="0"/>
+                            </StackPanel>
+                            <ListBox x:Name="ModelsList" SelectionChanged="ModelsList_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding CurrentLabel}" Foreground="{StaticResource Accent}"
+                                                           DockPanel.Dock="Right" FontSize="10" Margin="7,1,0,0"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Muted}" FontSize="11"
+                                                       Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <Border Background="{StaticResource Card}" CornerRadius="14" Padding="19">
+                            <StackPanel>
+                                <TextBlock Text="正在使用" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock x:Name="CurrentModelName" Text="尚未选择模型" FontSize="22" FontWeight="Bold" Margin="0,8,0,3"/>
+                                <TextBlock x:Name="CurrentModelDetail" Text="导入一个 Live2D 模型开始设置"
+                                           Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                <Button x:Name="ApplyModelButton" Content="切换到所选模型" Style="{StaticResource PrimaryButton}"
+                                        HorizontalAlignment="Left" Margin="0,15,0,0" Click="ApplyModel_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource Card}" CornerRadius="14" Padding="19" Margin="0,14,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="模型大小" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock x:Name="ScaleLabel" Text="100%" Foreground="{StaticResource Accent}"
+                                               FontSize="18" FontWeight="Bold" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <TextBlock Text="拖动滑杆调整桌面上的显示大小，最小 25%，最大 300%。" Foreground="{StaticResource Muted}"
+                                           Margin="0,7,0,6" TextWrapping="Wrap"/>
+                                <Slider x:Name="ScaleSlider" Minimum="0.25" Maximum="3" Value="1" TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True" ValueChanged="ScaleSlider_ValueChanged"/>
+                                <Grid Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="25%" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="重置为 100%" Style="{StaticResource ActionButton}" Padding="11,6"
+                                            Margin="0" HorizontalAlignment="Center" Click="ResetScale_Click"/>
+                                    <TextBlock Grid.Column="2" Text="300%" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <Grid x:Name="MotionPage" Visibility="Collapsed">
+                    <Border Background="{StaticResource Card}" CornerRadius="14" Padding="22">
+                        <StackPanel>
+                            <TextBlock Text="动作库" FontSize="18" FontWeight="Bold"/>
+                            <TextBlock x:Name="MotionModelName" Text="当前模型" Foreground="{StaticResource Muted}" Margin="0,5,0,18"/>
+                            <TextBlock Text="模型自带动作" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="BuiltInMotionDetail" Text="会随模型一起使用" Foreground="{StaticResource Muted}" Margin="0,5,0,17"/>
+                            <TextBlock Text="附加动作库" FontWeight="SemiBold"/>
+                            <TextBlock Text="导入一个动作包；切换后会与模型自带动作一起使用。同名动作会由附加库覆盖。" Foreground="{StaticResource Muted}"
+                                       Margin="0,5,0,10" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="MotionLibrariesList" DisplayMemberPath="Label" SelectionChanged="MotionLibrariesList_SelectionChanged"/>
+                            <WrapPanel Margin="0,14,0,0">
+                                <Button Content="导入动作文件夹…" Style="{StaticResource ActionButton}" Click="ImportMotionFolder_Click"/>
+                                <Button Content="导入动作 ZIP…" Style="{StaticResource ActionButton}" Click="ImportMotionZip_Click"/>
+                            </WrapPanel>
+                            <Button x:Name="ApplyMotionButton" Content="应用动作库" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left" Margin="0,8,0,0" Click="ApplyMotion_Click"/>
+                            <Border Background="#101B24" CornerRadius="9" Padding="12" Margin="0,15,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="编辑动作" FontWeight="SemiBold"/>
+                                    <TextBlock Text="选择一个现有动作作底稿，添加参数曲线并调整关键帧。保存前会用 Live2D 渲染器检查。"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="18" Margin="0,5,0,0"/>
+                                    <Button x:Name="EditMotionButton" Content="打开动作编辑器…" Style="{StaticResource ActionButton}"
+                                            HorizontalAlignment="Left" Margin="0,10,0,0" Click="EditMotion_Click"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#101B24" CornerRadius="9" Padding="12" Margin="0,20,0,0">
+                                <TextBlock Text="支持包含 .motion3.json 文件的文件夹或 ZIP。动作会复制到插件自己的动作库，原文件不会被改动。"
+                                           Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="19"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid x:Name="VoicePage" Visibility="Collapsed">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,4,0">
+                            <Border Background="{StaticResource Card}" CornerRadius="14" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="让桌宠开口说话" FontSize="18" FontWeight="Bold"/>
+                                    <TextBlock Text="选择你已经安装的推理服务。收到 say 文字后，桌宠会请求服务生成 WAV，再播放并同步嘴部。"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="19" Margin="0,6,0,14"/>
+                                    <TextBlock Text="语音引擎" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="VoiceEngineBox" SelectionChanged="VoiceEngineBox_SelectionChanged">
+                                        <ComboBoxItem Content="关闭语音，只显示文字" Tag="none"/>
+                                        <ComboBoxItem Content="GPT-SoVITS API" Tag="gpt-sovits"/>
+                                        <ComboBoxItem Content="CosyVoice / OpenAI 兼容 API" Tag="openai-audio"/>
+                                        <ComboBoxItem Content="自定义 HTTP JSON（返回 WAV）" Tag="custom-http"/>
+                                    </ComboBox>
+                                    <TextBlock x:Name="VoiceEngineHelp" Text="选择引擎后配置服务地址；模型推理由你运行的本机服务完成。"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource Card}" CornerRadius="14" Padding="20" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="推理服务" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock Text="服务地址" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,12,0,5"/>
+                                    <TextBox x:Name="VoiceEndpointBox" ToolTip="例如 http://127.0.0.1:9880"/>
+                                    <TextBlock Text="模型名称或服务端可读取的模型路径" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,10,0,5"/>
+                                    <TextBox x:Name="VoiceModelBox"/>
+                                    <TextBlock Text="声音名称（可选）" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,10,0,5"/>
+                                    <TextBox x:Name="VoiceSpeakerBox"/>
+                                    <TextBlock x:Name="VoiceApiPathLabel" Text="OpenAI 兼容语音接口路径" Foreground="{StaticResource Muted}"
+                                               FontSize="11" FontWeight="Bold" Margin="0,10,0,5"/>
+                                    <TextBox x:Name="VoiceApiPathBox"/>
+                                    <Border x:Name="CustomVoicePanel" Background="#101B24" CornerRadius="9" Padding="12" Margin="0,10,0,0"
+                                            Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock Text="JSON 请求模板" FontWeight="SemiBold"/>
+                                            <TextBlock Text="可用 {{text}}、{{model}}、{{voice}}、{{reference_audio}}、{{prompt_text}}、{{prompt_language}}、{{text_language}} 作为字段值；服务需直接返回 WAV。"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="18" Margin="0,4,0,8"/>
+                                            <TextBox x:Name="VoiceRequestTemplateBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90"
+                                                     VerticalContentAlignment="Top" FontFamily="Consolas"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="服务口令（可选，只保存在本机设置中）" Foreground="{StaticResource Muted}"
+                                               FontSize="11" FontWeight="Bold" Margin="0,10,0,5"/>
+                                    <PasswordBox x:Name="VoiceApiKeyBox" Background="#182938" Foreground="#EAF2F8"
+                                                 BorderBrush="#2A3D4B" Padding="10,8" MinHeight="36"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border x:Name="GptVoicePanel" Background="{StaticResource Card}" CornerRadius="14" Padding="20" Margin="0,12,0,0"
+                                    Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock Text="GPT-SoVITS 音色与权重" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock Text="参考音频和权重会复制到 desktop\voice-models。路径框填写推理服务所在系统能访问的路径；如果服务跑在 WSL 或另一台机器，需要填它那边的路径。"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,12"/>
+                                    <TextBlock Text="参考音频路径（服务端可读取）" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="VoiceReferenceBox"/>
+                                    <Button Content="导入参考 WAV…" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"
+                                            Margin="0,7,0,0" Click="ImportReferenceAudio_Click"/>
+                                    <TextBlock Text="参考音频对应的文本" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,8,0,5"/>
+                                    <TextBox x:Name="VoicePromptTextBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+                                             VerticalContentAlignment="Top"/>
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Text="文字语言" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,0,0,5"/>
+                                            <TextBox x:Name="VoiceTextLanguageBox"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                            <TextBlock Text="参考音频语言" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,0,0,5"/>
+                                            <TextBox x:Name="VoicePromptLanguageBox"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="GPT 权重路径（服务端可读取，可选）" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,12,0,5"/>
+                                    <TextBox x:Name="VoiceGptWeightsBox"/>
+                                    <Button Content="导入 GPT 权重文件…" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"
+                                            Margin="0,7,0,0" Click="ImportGptWeights_Click"/>
+                                    <TextBlock Text="SoVITS 权重路径（服务端可读取，可选）" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Margin="0,8,0,5"/>
+                                    <TextBox x:Name="VoiceSovitsWeightsBox"/>
+                                    <Button Content="导入 SoVITS 权重文件…" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"
+                                            Margin="0,7,0,0" Click="ImportSovitsWeights_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource Card}" CornerRadius="14" Padding="20" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="导入模型资源" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock Text="可导入 CosyVoice 模型文件夹或 ZIP，也可导入单个权重文件。资源默认放到 D:\LanxiBody\voice-models；没有 D 盘时放进插件目录。桌宠只管理文件，不会自行安装或运行 Python/CUDA 推理环境；推理服务需要能读取你填入的模型路径。"
+                                               Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,12"/>
+                                    <WrapPanel>
+                                        <Button Content="导入模型文件夹…" Style="{StaticResource ActionButton}" Click="ImportSpeechFolder_Click"/>
+                                        <Button Content="导入模型 ZIP…" Style="{StaticResource ActionButton}" Click="ImportSpeechZip_Click"/>
+                                        <Button Content="导入单个模型文件…" Style="{StaticResource ActionButton}" Click="ImportSpeechFile_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <WrapPanel Margin="0,14,0,4">
+                                <Button x:Name="SaveSpeechButton" Content="保存语音设置" Style="{StaticResource PrimaryButton}"
+                                        Click="SaveSpeech_Click"/>
+                                <Button x:Name="TestSpeechButton" Content="试说一句" Style="{StaticResource ActionButton}"
+                                        Click="TestSpeech_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,15,0,0">
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                       Text="设置只影响 Live2D 外观，不会改动身体状态。"/>
+        </Grid>
+    </Grid>
+</Window>

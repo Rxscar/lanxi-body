@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>preview</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../FishPet/Behavior.cs" Link="Behavior.cs" />
+    <Compile Include="../FishPet/StatFeed.cs" Link="StatFeed.cs" />
+    <Compile Include="../FishPet/HttpHealth.cs" Link="HttpHealth.cs" />
+    <Compile Include="../FishPet/ParentProcessGuard.cs" Link="ParentProcessGuard.cs" />
+    <Compile Include="../FishPet/Body.cs" Link="Body.cs" />
+    <Compile Include="../FishPet/Updates.cs" Link="Updates.cs" />
+    <Compile Include="../FishPet/Model.cs" Link="Model.cs" />
+    <Compile Include="../FishPet/Settings.cs" Link="Settings.cs" />
+    <Compile Include="../FishPet/ModelLibrary.cs" Link="ModelLibrary.cs" />
+    <Compile Include="../FishPet/MotionDocument.cs" Link="MotionDocument.cs" />
+    <Compile Include="../FishPet/SpeechSynthesis.cs" Link="SpeechSynthesis.cs" />
+    <Compile Include="../FishPet/VoiceLibrary.cs" Link="VoiceLibrary.cs" />
+  </ItemGroup>
+</Project>

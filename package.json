@@ -42,15 +42,23 @@
     "pricing.js",
     "gui.js",
     "client.js",
+    "fishpet.js",
+    "desktop/README.md",
+    "desktop/setup.ps1",
+    "desktop/renderer/CMakeLists.txt",
+    "desktop/renderer/main.cpp",
+    "desktop/src/FishPet/*.cs",
+    "desktop/src/FishPet/*.csproj",
+    "desktop/src/FishPet/app.manifest",
+    "desktop/src/FishPet.Tests/*.cs",
+    "desktop/src/FishPet.Tests/*.csproj",
+    "desktop/prompt/身体说明.md",
+    "desktop/model/获取模型.md",
+    "desktop/sdk/下载SDK.md",
     "cli.mjs",
     "cordis.patch.yml",
     "README.md"
   ],
   "license": "MIT",
-  "author": "Rxscar",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Rxscar/lanxi-body.git"
-  },
   "description": "面向 DSH 的身体状态插件：能量、饿、闷、性欲与生理期按真实时间推算。"
 }

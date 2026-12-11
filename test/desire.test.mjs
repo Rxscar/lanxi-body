@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply } from '../index.js';
+import { inertFishPetBridge } from './helpers/fishpet.js';
 
 const DAY = 86400000;
 
@@ -176,7 +177,7 @@ test('状态写入保留旧字段并拒绝损坏记录；工作区内共享且�
     agents: { list: () => agents }, logger: { warn() {} },
     on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event); },
   };
-  const stop = apply(ctx, { dataDir: dir }); t.after(stop);
+  const stop = apply(ctx, { dataDir: dir, fishpetBridge: inertFishPetBridge() }); t.after(stop);
   function add(id) {
     const tools = [];
     const agent = { session: { header: { id, cwd } }, ctx: {

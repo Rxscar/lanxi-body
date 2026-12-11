@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { apply } from '../index.js';
+import { createFishPetBridge } from '../fishpet.js';
+import { inertFishPetBridge } from './helpers/fishpet.js';
 import { atomicJson, checkpoint, machine, readConfig, readState, renderState, saveCare, saveFeel, saveWant, startDesire, startTime, updateConfig } from '../store.js';
 import { computeEnergy, energyStatusLabel } from '../body.js';
 import { HOUR, careTime, freshTime, renderResidue, renderTime, restHoursSince, timeStatuses, validateTime } from '../time.js';
@@ -16,13 +18,13 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-function harness(dir) {
+function harness(dir, extraConfig = {}) {
   const agents = [], listeners = new Map();
   const ctx = {
     agents: { list: () => agents }, logger: { warn() {} },
     on(event, fn) { listeners.set(event, fn); return () => listeners.delete(event); },
   };
-  const stop = apply(ctx, { dataDir: dir });
+  const stop = apply(ctx, { dataDir: dir, fishpetBridge: inertFishPetBridge(), ...extraConfig });
   function add(id, cwd) {
     const sections = [], tools = [], agentListeners = new Map();
     const agent = { session: { header: { id, cwd } }, ctx: {
@@ -44,6 +46,80 @@ function harness(dir) {
   }
   return { stop, add, dispose: agent => listeners.get('agent/disposed')({ agent }) };
 }
+
+test('Live2D 工具并入同一插件入口，并继续受工作区及 agent 作用域保护', async t => {
+  const dir = fixture(t), cwd = tmpdir(), calls = [];
+  const lifecycle = [];
+  updateConfig(dir, () => ({ target: { cwd } }));
+  const bridge = {
+    async autoBuild() { lifecycle.push('build-check'); },
+    async tools() {
+      lifecycle.push('tools');
+      return [{
+        name: 'say', description: '在桌面说话',
+        inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+      }];
+    },
+    async call(name, args) { calls.push({ name, args }); return { content: [{ type: 'text', text: '{"started":true}' }] }; },
+    connectionInfo() { return { port: 39556, pid: 4242 }; },
+    keepAlive() { this.active = true; },
+    stopKeepAlive() { this.active = false; },
+  };
+  const h = harness(dir, { fishpetBridge: bridge }); t.after(h.stop);
+  const a = h.add('a', cwd), outside = h.add('outside', join(cwd, 'other'));
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  assert.deepEqual(lifecycle, ['build-check', 'tools']);
+  assert.match(readFileSync(join(dir, 'fishpet.log'), 'utf8'), /ready.*port=39556.*pid=4242/);
+  const tool = a.tools.find(item => item.name === 'lanxi_fishpet_say');
+  assert.ok(tool);
+  assert.match(a.sections.find(item => item.name === 'lanxi-fishpet-guide').text(), /Live2D 身体已并入鱼的身体/);
+  assert.equal(outside.tools.some(item => item.name.startsWith('lanxi_fishpet_')), false);
+  assert.equal(bridge.active, true);
+
+  const denied = await tool.execute({ text: '不应越权' }, { agent: outside.agent });
+  assert.match(tool.output.render({}, denied)[0].text, /没有使用桌宠的权限/);
+  assert.equal(calls.length, 0);
+  const result = await tool.execute({ text: '你好呀' }, { agent: a.agent });
+  assert.deepEqual(calls, [{ name: 'say', args: { text: '你好呀' } }]);
+  assert.deepEqual(tool.output.render({}, result), [{ type: 'text', text: '{"started":true}' }]);
+
+  h.dispose(a.agent);
+  assert.equal(bridge.active, false);
+  assert.equal(a.tools.some(item => item.name === 'lanxi_fishpet_say'), false);
+});
+
+test('桌宠启动失败会留下诊断，但不阻断身体插件', async t => {
+  const dir = fixture(t), cwd = tmpdir();
+  updateConfig(dir, () => ({ target: { cwd } }));
+  const bridge = createFishPetBridge({
+    desktopDir: join(dir, 'desktop'), dataDir: dir, platform: 'win32', fishpetAutoBuild: false,
+  });
+  const h = harness(dir, { fishpetBridge: bridge }); t.after(h.stop);
+  const agent = h.add('a', cwd);
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  assert.ok(agent.tools.some(item => item.name === 'lanxi_body_remember'));
+  assert.match(readFileSync(join(dir, 'fishpet.log'), 'utf8'), /^\d{4}-\d\d-\d\dT[^ ]+ build-missing.*未找到 .*FishPet\.exe/);
+});
+
+test('自动构建异常不阻断桥接工具注册', async t => {
+  const dir = fixture(t), cwd = tmpdir();
+  updateConfig(dir, () => ({ target: { cwd } }));
+  const bridge = {
+    async autoBuild() { const error = new Error('compiler unavailable'); error.stage = 'rebuild-unavailable'; throw error; },
+    async tools() { return [{ name: 'say', description: '说话', inputSchema: { type: 'object' } }]; },
+    connectionInfo() { return { port: 39556, pid: 4242 }; },
+    keepAlive() {},
+    stopKeepAlive() {},
+  };
+  const h = harness(dir, { fishpetBridge: bridge }); t.after(h.stop);
+  const agent = h.add('a', cwd);
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  assert.ok(agent.tools.some(item => item.name === 'lanxi_fishpet_say'));
+  assert.match(readFileSync(join(dir, 'fishpet.log'), 'utf8'), /rebuild-unavailable compiler unavailable/);
+});
 
 test('宿主收到用户调情时自动更新性欲，不依赖澜汐调用记录工具', t => {
   const dir = fixture(t), cwd = tmpdir(), now = Date.now();

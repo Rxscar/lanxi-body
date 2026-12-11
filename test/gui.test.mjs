@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { guiChange, guiSnapshot, guiHandler } from '../gui.js';
+import { createPanelUploadHandler, guiChange, guiSnapshot, guiHandler } from '../gui.js';
 import { beginAutonomy, finishAutonomy } from '../autonomy.js';
 import { readConfig, readState, saveFeel, saveWant, startTime, updateConfig } from '../store.js';
 
@@ -124,6 +124,128 @@ test('面板拒绝非法字段和远程请求', async t => {
   await guiHandler({ agents: { list: () => [] } }, dir)({ headers: { host: 'localhost', 'x-lanxi-body': 'panel' }, socket: { remoteAddress: '192.0.2.1' }, method: 'GET' }, { writeHead: code => { status = code; }, end() {} });
   assert.equal(status, 403);
   assert.deepEqual(readConfig(dir), { autonomyThoughtEnabled: true, autonomyPricingEndpoint: 'https://api.deepseek.com/anthropic' });
+});
+
+test('DSH 面板只把当前选中的动作播放请求转给桌宠桥', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'lanxi-gui-play-motion-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let called;
+  const handler = guiHandler({ agents: { list: () => [] } }, dir, {
+    async panel(operation, payload) { called = { operation, payload }; return { ok: true, message: '正在播放动作。' }; },
+  });
+  let status, response;
+  await handler({
+    method: 'POST',
+    headers: { host: 'localhost:3000', 'x-lanxi-body': 'panel', 'content-type': 'application/json' },
+    socket: { remoteAddress: '127.0.0.1' },
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({
+      action: 'desktop', operation: 'play-motion', payload: { sourcePath: 'C:\\models\\wave.motion3.json' },
+    })); },
+  }, {
+    writeHead(code) { status = code; },
+    end(value) { response = JSON.parse(value); },
+  });
+  assert.equal(status, 200);
+  assert.deepEqual(called, { operation: 'play-motion', payload: { sourcePath: 'C:\\models\\wave.motion3.json' } });
+  assert.deepEqual(response, { ok: true, message: '正在播放动作。' });
+});
+
+test('DSH 面板分块上传只接受本机 ZIP，并在桌宠导入后清理暂存文件', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'lanxi-panel-upload-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const desktopDir = join(dir, 'desktop');
+  let received;
+  const uploads = createPanelUploadHandler({
+    desktopDir,
+    fishpet: {
+      async panel(operation, payload) {
+        received = { operation, content: readFileSync(payload.path, 'utf8') };
+        return { imported: 'C:\\models\\new.model3.json' };
+      },
+    },
+  });
+  t.after(() => uploads.dispose());
+
+  const send = async (method, action, body = '', headers = {}) => {
+    let status;
+    let response;
+    const request = {
+      method,
+      headers: { host: 'localhost:3000', 'x-lanxi-body': 'panel', 'x-panel-upload-action': action, ...headers },
+      socket: { remoteAddress: '127.0.0.1' },
+      async *[Symbol.asyncIterator]() { if (body.length) yield Buffer.isBuffer(body) ? body : Buffer.from(body); },
+    };
+    await uploads.handler(request, {
+      writeHead(code) { status = code; },
+      end(value) { response = JSON.parse(value); },
+    });
+    return { status, response };
+  };
+
+  const started = await send('POST', 'start', JSON.stringify({ kind: 'model-zip', name: 'model.zip', size: 6 }), { 'content-type': 'application/json' });
+  assert.equal(started.status, 200);
+  const uploadId = started.response.uploadId;
+  assert.match(uploadId, /^[0-9a-f-]{36}$/i);
+  const first = await send('PUT', 'chunk', 'abc', {
+    'x-panel-upload-id': uploadId, 'x-panel-upload-offset': '0',
+    'content-type': 'application/octet-stream', 'content-length': '3',
+  });
+  assert.deepEqual(first.response, { uploaded: 3, total: 6 });
+  const wrongOffset = await send('PUT', 'chunk', 'def', {
+    'x-panel-upload-id': uploadId, 'x-panel-upload-offset': '1',
+    'content-type': 'application/octet-stream', 'content-length': '3',
+  });
+  assert.equal(wrongOffset.status, 400);
+  const second = await send('PUT', 'chunk', 'def', {
+    'x-panel-upload-id': uploadId, 'x-panel-upload-offset': '3',
+    'content-type': 'application/octet-stream', 'content-length': '3',
+  });
+  assert.equal(second.status, 200);
+  const finished = await send('POST', 'finish', '', { 'x-panel-upload-id': uploadId });
+  assert.equal(finished.status, 200);
+  assert.equal(received.operation, 'import-model-zip');
+  assert.equal(received.content, 'abcdef');
+  assert.equal(existsSync(join(desktopDir, '.panel-imports', uploadId)), false);
+
+  let remoteStatus;
+  await uploads.handler({
+    method: 'POST',
+    headers: { host: 'localhost:3000', 'x-lanxi-body': 'panel', 'x-panel-upload-action': 'start', 'content-type': 'application/json' },
+    socket: { remoteAddress: '192.0.2.8' },
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ kind: 'model-zip', name: 'model.zip', size: 6 })); },
+  }, {
+    writeHead(code) { remoteStatus = code; },
+    end() {},
+  });
+  assert.equal(remoteStatus, 403);
+  const invalid = await send('POST', 'start', JSON.stringify({ kind: 'model-zip', name: 'payload.exe', size: 4 }), { 'content-type': 'application/json' });
+  assert.equal(invalid.status, 400);
+});
+
+test('DSH 面板只把白名单桌宠操作转给本机桥接', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'lanxi-gui-desktop-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const calls = [];
+  const handler = guiHandler({ agents: { list: () => [] } }, dir, {
+    async panel(operation, payload) { calls.push({ operation, payload }); return { scale: payload.scale }; },
+  });
+  const send = async body => {
+    let status;
+    let response;
+    const request = {
+      method: 'POST',
+      headers: { host: 'localhost:3000', 'x-lanxi-body': 'panel', 'content-type': 'application/json' },
+      socket: { remoteAddress: '127.0.0.1' },
+      async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(body)); },
+    };
+    await handler(request, { writeHead(code) { status = code; }, end(value) { response = JSON.parse(value); } });
+    return { status, response };
+  };
+  assert.deepEqual(await send({ action: 'desktop', operation: 'set-scale', payload: { scale: 1.5 } }), {
+    status: 200, response: { scale: 1.5 },
+  });
+  assert.equal((await send({ action: 'desktop', operation: 'delete-everything', payload: {} })).status, 400);
+  assert.deepEqual(calls, [{ operation: 'set-scale', payload: { scale: 1.5 } }]);
 });
 
 test('工作区绑定不要求会话 ID，保存旧绑定时迁移为工作区配置', t => {

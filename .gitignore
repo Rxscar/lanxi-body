@@ -8,3 +8,29 @@ node_modules/
 .env.*
 !.env.example
 *.log
+
+# Local Live2D build inputs and outputs. The SDK and model are user-provided.
+desktop/sdk/*
+!desktop/sdk/下载SDK.md
+desktop/model/*
+!desktop/model/获取模型.md
+desktop/models/
+desktop/motions/
+desktop/voice-models/
+desktop/renderer/build/
+desktop/bin/
+desktop/src/**/bin/
+desktop/src/**/obj/
+desktop/cache/
+desktop/check/
+desktop/settings.json
+desktop/api.json
+desktop/errors.log
+desktop/.panel-imports/
+
+# NuGet restore artifacts（含本机绝对路径，绝不入库）
+*.nuget.dgspec.json
+*.nuget.g.props
+*.nuget.g.targets
+project.assets.json
+project.nuget.cache

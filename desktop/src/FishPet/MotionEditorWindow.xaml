@@ -1,0 +1,227 @@
+<Window x:Class="FishPet.MotionEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="鱼的身体 · 动作编辑" Width="1120" Height="780" MinWidth="980" MinHeight="680"
+        WindowStartupLocation="CenterOwner" Background="#0B131C" Foreground="#EAF2F8"
+        FontFamily="Microsoft YaHei UI" FontSize="13" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Card" Color="#121F2B"/>
+        <SolidColorBrush x:Key="Muted" Color="#9CB0BF"/>
+        <SolidColorBrush x:Key="Accent" Color="#64D8C5"/>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#DDE9EF"/>
+            <Setter Property="Background" Value="#1B2B38"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#263B49"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#426273"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#20333F"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Foreground" Value="#08201D"/>
+            <Setter Property="Background" Value="#64D8C5"/>
+            <Setter Property="BorderBrush" Value="#64D8C5"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#0E1922"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="Padding" Value="9,7"/>
+            <Setter Property="CaretBrush" Value="#64D8C5"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#182938"/>
+            <Setter Property="BorderBrush" Value="#2A3D4B"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
+        <Style TargetType="DataGrid">
+            <Setter Property="Foreground" Value="#EAF2F8"/>
+            <Setter Property="Background" Value="#0E1922"/>
+            <Setter Property="BorderBrush" Value="#263B49"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#203441"/>
+            <Setter Property="VerticalGridLinesBrush" Value="#203441"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="RowBackground" Value="#101C26"/>
+            <Setter Property="AlternatingRowBackground" Value="#14232F"/>
+            <Setter Property="ColumnHeaderHeight" Value="36"/>
+            <Setter Property="RowHeight" Value="38"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border Width="42" Height="42" CornerRadius="14" Background="#193A3D" VerticalAlignment="Center">
+                <TextBlock Text="动" Foreground="{StaticResource Accent}" FontSize="19" FontWeight="Bold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="动作编辑" FontSize="20" FontWeight="Bold"/>
+                <TextBlock x:Name="ModelLabel" Text="正在读取模型…" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
+            </StackPanel>
+            <Button x:Name="HeaderCloseButton" Grid.Column="2" Content="关闭" Style="{StaticResource ActionButton}" Margin="12,0,0,0"
+                    Padding="16,8" Click="Close_Click" VerticalAlignment="Center"/>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="285"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource Card}" CornerRadius="14" Padding="16" Margin="0,0,12,0">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top">
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="动作" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <Button Content="新建" Style="{StaticResource ActionButton}" Padding="10,6"
+                                    Margin="0" DockPanel.Dock="Right" Click="NewMotion_Click"/>
+                        </DockPanel>
+                        <ComboBox x:Name="MotionSources" DisplayMemberPath="Label"
+                                  SelectionChanged="MotionSources_SelectionChanged" Margin="0,0,0,15"/>
+                        <TextBlock Text="动作名称" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,5"/>
+                        <TextBox x:Name="NameTextBox" Text="新动作" Margin="0,0,0,12" TextChanged="NameTextBox_TextChanged"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="时长（秒）" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,5"/>
+                                <TextBox x:Name="DurationTextBox" Text="2" TextChanged="DurationTextBox_TextChanged"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <TextBlock Text="帧率" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,5"/>
+                                <TextBox x:Name="FpsTextBox" Text="30" TextChanged="FpsTextBox_TextChanged"/>
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox x:Name="LoopCheckBox" Content="循环播放" Margin="0,12,0,17"
+                                  Foreground="#DDE9EF" Checked="LoopCheckBox_Changed" Unchecked="LoopCheckBox_Changed"/>
+                        <Border Height="1" Background="#263B49" Margin="0,0,0,14"/>
+                        <TextBlock Text="参数曲线" FontSize="14" FontWeight="Bold"/>
+                        <TextBlock Text="一条曲线控制模型的一个参数。" Foreground="{StaticResource Muted}"
+                                   FontSize="11" Margin="0,4,0,9"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ParametersList" DisplayMemberPath="Label" Margin="0,0,7,0"/>
+                            <Button x:Name="AddCurveButton" Grid.Column="1" Content="添加" Style="{StaticResource ActionButton}"
+                                    Padding="10,6" Margin="0" Click="AddCurve_Click"/>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="RemoveCurveButton" Content="移除所选曲线" Style="{StaticResource ActionButton}" Margin="0"
+                                Click="RemoveCurve_Click"/>
+                    </StackPanel>
+                    <ListBox x:Name="CurvesList" SelectionChanged="CurvesList_SelectionChanged" Margin="0,12,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Target}" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"
+                                                   FontSize="10" Margin="6,1,0,0"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Keyframes.Count, StringFormat={}{0} 点}"
+                                               Foreground="{StaticResource Muted}" FontSize="11" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Background="{StaticResource Card}" CornerRadius="14" Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <DockPanel>
+                            <TextBlock x:Name="SelectedCurveLabel" Text="选择或添加一条参数曲线"
+                                       FontSize="16" FontWeight="Bold"/>
+                            <TextBlock x:Name="ParameterRangeLabel" Foreground="{StaticResource Accent}"
+                                       DockPanel.Dock="Right" Margin="12,1,0,0"/>
+                        </DockPanel>
+                        <TextBlock x:Name="CurveInfo" Text="修改关键帧表格中的时间、数值和与下一帧的连接方式。"
+                                   Foreground="{StaticResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <DataGrid x:Name="KeyframesGrid" Grid.Row="1" IsReadOnly="False"
+                              AutoGenerateColumns="False" SelectionChanged="KeyframesGrid_SelectionChanged"
+                              CanUserSortColumns="False" CanUserResizeRows="False"/>
+                    <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <Button x:Name="AddKeyframeButton" Content="添加关键帧" Style="{StaticResource ActionButton}"
+                                    Click="AddKeyframe_Click"/>
+                            <Button x:Name="RemoveKeyframeButton" Content="删除关键帧" Style="{StaticResource ActionButton}"
+                                    Margin="0" Click="RemoveKeyframe_Click"/>
+                        </StackPanel>
+                        <TextBlock Text="贝塞尔控制点可直接调整；留空时按相邻帧自动放置。" Foreground="{StaticResource Muted}"
+                                   FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                       Text="模型自带动作只作为编辑来源；保存会写入插件自己的动作库。"/>
+            <Button x:Name="SaveButton" Grid.Column="1" Content="保存并应用" Style="{StaticResource ActionButton}"
+                    Margin="0,0,8,0" Click="Save_Click"/>
+            <Button x:Name="SaveAndPlayButton" Grid.Column="2" Content="保存并播放" Style="{StaticResource PrimaryButton}"
+                    Margin="0,0,8,0" Click="SaveAndPlay_Click"/>
+            <Button x:Name="CancelButton" Grid.Column="3" Content="取消" Style="{StaticResource ActionButton}" Margin="0"
+                    Click="Close_Click"/>
+        </Grid>
+    </Grid>
+</Window>

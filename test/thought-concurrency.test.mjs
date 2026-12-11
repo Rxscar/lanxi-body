@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply } from '../index.js';
+import { inertFishPetBridge } from './helpers/fishpet.js';
 import { readState, updateConfig } from '../store.js';
 
 test('多个同工作区会话同时空闲时只启动一次自主判断', async t => {
@@ -59,7 +60,7 @@ test('多个同工作区会话同时空闲时只启动一次自主判断', async
     agents: { list: () => agents },
     on(name, callback) { handlers.set(name, callback); return () => handlers.delete(name); },
     logger: { warn() {} },
-  }, { dataDir: dir });
+  }, { dataDir: dir, fishpetBridge: inertFishPetBridge() });
   t.after(stop);
 
   for (const agent of agents) handlers.get(agent).get('agent/status')({ status: 'idle' });
@@ -119,7 +120,7 @@ test('工作区关闭后，正在返回的自主判断不会再写入记录', as
     agents: { list: () => [agent] },
     on(name, callback) { handlers.set(name, callback); return () => handlers.delete(name); },
     logger: { warn() {} },
-  }, { dataDir: dir });
+  }, { dataDir: dir, fishpetBridge: inertFishPetBridge() });
   t.after(stop);
 
   agentListeners.get('agent/status')({ status: 'idle' });

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { apply } from '../index.js';
 import { saveFeel, startTime, updateConfig } from '../store.js';
+import { inertFishPetBridge } from '../test/helpers/fishpet.js';
 
 const root = process.argv[2];
 if (!root) throw new Error('需要 DSH app 目录');
@@ -39,7 +40,8 @@ try {
   removeProbe();
   updateConfig(dir, () => ({ target: { sessionId: 'a', cwd: tmpdir() } }));
   saveFeel(dir, '头顶还留着余温');
-  stop = apply({ agents: { list: () => [a, b] }, on: () => () => {}, logger: console }, { dataDir: dir });
+  stop = apply({ agents: { list: () => [a, b] }, on: () => () => {}, logger: console },
+    { dataDir: dir, fishpetBridge: inertFishPetBridge() });
   const own = await ctx.systemPrompt.assemble({ scope: a });
   const other = await ctx.systemPrompt.assemble({ scope: b });
   assert.match(own.sections.find(s => s.name === 'lanxi-body-residue').text, /余温/);

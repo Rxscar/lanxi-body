@@ -8,6 +8,7 @@ import { cachedScheduleIsFresh, fetchDeepSeekPricing, pricingProviderForRoute, t
 import { canThink, recordThought } from './thought.js';
 import { AXIS_LEVELS, DESIRE_EVENTS } from './desire.js';
 import { detectCareEvents, detectDesireInteraction, isHumanSource, messageEventId, messageSource, messageText } from './interactions.js';
+import { appendFishPetLog, createFishPetBridge, fishpetTool, FISHPET_PLUGIN_GUIDE } from './fishpet.js';
 
 export const name = 'dsh-lanxi-body';
 export const displayName = '鱼的身体';
@@ -34,12 +35,21 @@ export function autonomyPrompt(a, now = Date.now()) {
 export function apply(ctx, config = {}) {
   const dir = config.dataDir || join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'lanxi-body');
   const attached = new Map();
+  const fishpet = config.fishpetBridge ?? createFishPetBridge({
+    desktopDir: config.desktopDir,
+    dataDir: dir,
+    emotionStateFile: config.emotionStateFile,
+    fishpetStartTimeoutMs: config.fishpetStartTimeoutMs,
+    fishpetAutoBuild: config.fishpetAutoBuild,
+    fishpetBuildTimeoutMs: config.fishpetBuildTimeoutMs,
+  });
   const seenInboxIds = new Set();
   const thoughtRuns = new WeakSet();
   let thoughtRunActive = false;
   let pricingSchedule = null;
   const warn = error => ctx.logger?.warn?.('身体残留暂时不可用；请在本机检查配置、状态文件或写锁，原文件已保留' + (error ? `：${error.message}` : ''));
   let stopped = false;
+  let fishpetReadyLogged = false;
 
   function allowed(agent) {
     const c = readConfig(dir);
@@ -48,6 +58,51 @@ export function apply(ctx, config = {}) {
   function finish(agent) {
     try { if (allowed(agent) && readConfig(dir).rememberEnabled !== false) checkpoint(dir, identity(agent).sessionId); }
     catch { warn(); }
+  }
+
+  function updateFishPetKeepAlive() {
+    if ([...attached.values()].some(entry => entry.fishpetReady)) fishpet.keepAlive();
+    else fishpet.stopKeepAlive();
+  }
+
+  async function mountFishPet(agent, entry) {
+    try {
+      try { await fishpet.autoBuild?.(); }
+      catch (error) {
+        appendFishPetLog(dir, error?.stage || 'rebuild-failed', error?.message ?? String(error));
+      }
+      const definitions = await fishpet.tools();
+      if (stopped || attached.get(agent) !== entry || !allowed(agent)) return;
+      if (!fishpetReadyLogged) {
+        const info = fishpet.connectionInfo?.();
+        if (info) {
+          appendFishPetLog(dir, 'ready', `port=${info.port ?? 'unknown'} pid=${info.pid ?? 'unknown'}`);
+          fishpetReadyLogged = true;
+        }
+      }
+      const mounted = [];
+      try {
+        for (const definition of definitions) {
+          mounted.push(agent.ctx.tools.register(fishpetTool(definition, fishpet, execution =>
+            !stopped && attached.get(agent) === entry && execution?.agent === agent && allowed(agent))));
+        }
+        mounted.push(agent.ctx.systemPrompt.section({
+          name: 'lanxi-fishpet-guide', order: 8811,
+          text: () => stopped || attached.get(agent) !== entry || !entry.fishpetReady || !allowed(agent)
+            ? '' : FISHPET_PLUGIN_GUIDE,
+        }));
+      } catch (error) {
+        for (const dispose of mounted.reverse()) { try { dispose?.(); } catch { } }
+        throw error;
+      }
+      entry.disposers.push(...mounted);
+      entry.fishpetReady = true;
+      updateFishPetKeepAlive();
+    } catch (error) {
+      if (typeof fishpet.logFailure === 'function') fishpet.logFailure(error);
+      else appendFishPetLog(dir, error?.stage || 'startup-failed', error?.message ?? String(error));
+      // The body plugin remains usable when the optional local Live2D build has not been prepared.
+    }
   }
 
   async function considerThought(agent, entry) {
@@ -131,7 +186,7 @@ export function apply(ctx, config = {}) {
       readState(dir);
       const disposers = [];
       const switches = JSON.stringify(readConfig(dir));
-      const entry = { disposers, switches, seenInboxObjects: new WeakSet(), autoCarePending: new Set() };
+      const entry = { disposers, switches, seenInboxObjects: new WeakSet(), autoCarePending: new Set(), fishpetReady: false };
       attached.set(agent, entry);
       try {
         if (readConfig(dir).rememberEnabled !== false) startDesire(dir);
@@ -331,6 +386,7 @@ export function apply(ctx, config = {}) {
         for (const d of disposers.reverse()) d?.();
         throw e;
       }
+      void mountFishPet(agent, entry);
     } catch (e) { warn(e); }
   }
 
@@ -340,6 +396,7 @@ export function apply(ctx, config = {}) {
     if (ending) finish(agent);
     attached.delete(agent);
     for (const d of entry.disposers.reverse()) { try { d?.(); } catch { warn(); } }
+    updateFishPetKeepAlive();
   }
 
   // 热换绑、暂停后移除整段和工具；已缓存的渲染与调用逐次检查，立即失效。
@@ -367,7 +424,7 @@ export function apply(ctx, config = {}) {
   timer.unref();
   const bodyTimer = setInterval(settleClock, 60_000);
   bodyTimer.unref();
-  const stopGui = mountGui(ctx, dir);
+  const stopGui = mountGui(ctx, dir, fishpet, config.desktopDir);
 
   return () => {
     if (stopped) return;

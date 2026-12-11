@@ -25,6 +25,90 @@ test('DSH 客户端模块注册设置页并可渲染面板首屏', () => {
   assert.equal(tree.props.className, 'lb-root');
 });
 
+test('桌宠管理页签在 DSH 设置面板内提供模型、动作编辑和语音控件', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  let bundle, slot, hookValues = [], hookIndex = 0;
+  const document = { head: { append() {} }, createElement: () => ({ remove() {} }) };
+  const React = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState(initial) { return [hookValues[hookIndex++] ?? initial, () => {}]; },
+    useCallback: fn => fn,
+    useEffect() {},
+    useRef: current => ({ current }),
+  };
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load: item => { bundle = item; } } },
+    document, setTimeout, clearTimeout,
+  });
+  const client = bundle.factory(name => { assert.equal(name, 'react'); return React; });
+  client.apply({
+    get: () => ({ register: (definition, component) => { slot = { definition, component }; return () => {}; } }),
+    effect() {},
+  });
+
+  const config = { enabled: true, rememberEnabled: true, speakEnabled: true, target: { cwd: 'C:\\work' } };
+  const panelData = {
+    config, revision: 'revision', active: true, bound: true, preview: '',
+    bodyStatuses: null, bodyAudit: [], desireAudit: [], cycleAudit: [],
+    autonomy: { status: 'never' }, autonomyHistory: [], thought: null,
+    want: null, hasWant: false, sessions: [], workspaces: [],
+  };
+  const descendants = node => Array.isArray(node) ? node.flatMap(descendants) :
+    node && typeof node === 'object' ? [node, ...descendants(node.children)] : [];
+  const text = node => Array.isArray(node) ? node.map(text).join(' ') :
+    node && typeof node === 'object' ? text(node.children) :
+      node == null || typeof node === 'boolean' ? '' : String(node);
+  hookValues = [panelData, config, 'pet', '', false];
+  hookIndex = 0;
+  const panel = slot.component();
+  const petComponent = descendants(panel).find(node => typeof node.type === 'function' && node.type.name === 'PetManagement')?.type;
+  assert.equal(typeof petComponent, 'function');
+
+  const pet = {
+    activeModel: 'model-path', scale: 1, activeMotionLibrary: null,
+    models: [{ path: 'model-path', name: '大肥鱼', builtInMotions: 2 }],
+    motionLibraries: [{ path: 'motion-path', name: '附加动作', motions: 1 }],
+    motionFiles: [{ path: 'motion-file', name: '待机.motion3.json', source: '模型自带' }],
+    speech: { engine: 'gpt-sovits', apiKeyConfigured: false },
+  };
+  const parameter = { id: 'ParamAngleX', minimum: -30, maximum: 30, default: 0 };
+  const editor = {
+    name: '点头', duration: 2, fps: 30, loop: false,
+    curves: [{ id: parameter.id, keyframes: [
+      { time: 0, value: 0, interpolation: 'linear' },
+      { time: 2, value: 10, interpolation: 'linear' },
+    ] }],
+  };
+  const renderPet = (tab, currentEditor = null, speech = pet.speech) => {
+    hookValues = [pet, '', '', false, tab, 'model-path', '', 1, speech, '', false, null, [parameter], currentEditor, '', parameter.id, false];
+    hookIndex = 0;
+    return petComponent();
+  };
+
+  const modelTab = renderPet('model');
+  assert.match(text(modelTab), /桌宠大小/);
+  assert.match(text(modelTab), /导入模型 ZIP/);
+  assert.ok(descendants(modelTab).some(node => node.type === 'input' && node.props.type === 'range'));
+
+  const motionTab = renderPet('motion', editor);
+  assert.match(text(motionTab), /动作编辑器/);
+  assert.match(text(motionTab), /播放选中动作/);
+  assert.match(text(motionTab), /载入编辑/);
+  assert.match(text(motionTab), /关键帧表示/);
+  assert.match(text(motionTab), /进阶设置/);
+  assert.match(text(motionTab), /头部左右/);
+  assert.match(text(motionTab), /添加一个时间点/);
+  assert.match(text(motionTab), /检查并保存到动作库/);
+  assert.doesNotMatch(text(motionTab), /保存后立即播放/);
+
+  const voiceTab = renderPet('voice');
+  assert.match(text(voiceTab), /GPT-SoVITS API/);
+  assert.match(text(voiceTab), /导入参考 WAV/);
+  assert.match(text(voiceTab), /导入 GPT 权重/);
+  assert.match(text(voiceTab), /保存语音设置/);
+});
+
 test('面板展示自主活动的类型、进度、时间和记忆，且活动区只读', () => {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
   let bundle;
@@ -54,7 +138,7 @@ test('面板展示自主活动的类型、进度、时间和记忆，且活动�
   };
   const draft = { ...data.config, target: { ...data.config.target } };
   let stateIndex = 0;
-  const state = [data, draft, '', false];
+  const state = [data, draft, 'body', '', false];
   const React = {
     Fragment: Symbol('Fragment'),
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apply } from '../index.js';
+import { inertFishPetBridge } from './helpers/fishpet.js';
 import { readState, updateConfig } from '../store.js';
 
 test('idle event uses the current official route in runMaintenance and audits a private decision', async t => {
@@ -55,7 +56,7 @@ test('idle event uses the current official route in runMaintenance and audits a 
     agents: { list: () => [agent] },
     on(name, callback) { events.set(name, callback); return () => events.delete(name); },
     logger: { warn(error) { throw error; } },
-  }, { dataDir: dir });
+  }, { dataDir: dir, fishpetBridge: inertFishPetBridge() });
   t.after(stop);
 
   agentEvents.get('agent/status')({ status: 'idle' });
