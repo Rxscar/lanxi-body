@@ -23,6 +23,7 @@
 #include <io.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -324,6 +325,18 @@ struct Track
     bool loop = false;
 };
 
+struct PoseControl
+{
+    struct Parameter
+    {
+        CubismIdHandle id = nullptr;
+        float from = 0, target = 0;
+    };
+    std::vector<Parameter> parameters;
+    float elapsed = 0, duration = 1;
+    bool active = false, hold = false;
+};
+
 // Her eyelids as a mood or movement wants them, as a share of what blinking leaves open (up to 1.5, wide):
 // after blinking, so a blink cannot open them again, and before physics, so her lashes follow.
 struct Lids : ICubismUpdater
@@ -609,7 +622,6 @@ public:
         }
         for (const auto& [id, hold] : heldParameters) _model->SetParameterValue(ids->GetId(id.c_str()), hold->value, hold->weight);
         for (const auto& [id, value] : movedParameters) _model->AddParameterValue(ids->GetId(id.c_str()), value);
-
         // Moving the window pushes the body, and physics carries that into hair, skirt and tail.
         float swayEase = 1 - std::exp(-dt * 8), swayDecay = std::exp(-dt * 6);
         swayX += (swayTargetX - swayX) * swayEase; swayY += (swayTargetY - swayY) * swayEase;
@@ -629,6 +641,16 @@ public:
         }
 
         _updateScheduler.OnLateUpdate(_model, dt);
+        // Physics runs in OnLateUpdate and can rewrite model parameters, so apply the pose afterward.
+        if (pose.active || pose.hold)
+        {
+            pose.elapsed = std::min(pose.duration, pose.elapsed + dt);
+            float part = std::clamp(pose.elapsed / pose.duration, 0.0f, 1.0f);
+            part = part * part * (3 - 2 * part);
+            for (const auto& parameter : pose.parameters)
+                _model->SetParameterValue(parameter.id, parameter.from + (parameter.target - parameter.from) * part);
+            if (pose.elapsed >= pose.duration) pose.active = false;
+        }
         _model->Update();
     }
 
@@ -668,8 +690,38 @@ public:
     {
         auto entry = motions.find(name);
         if (entry == motions.end()) return false;
+        pose.active = false;
+        pose.hold = false;
         if (name == "IDLE") _motionManager->StartMotionPriority(entry->second, false, 1);
         else gestures->StartMotionPriority(entry->second, false, 3);
+        return true;
+    }
+
+    bool SetPose(float duration, bool hold, const std::vector<std::pair<std::string, float>>& targets)
+    {
+        if (!_model || !std::isfinite(duration) || duration < 0.1f || duration > 10.0f ||
+            targets.empty() || targets.size() > 512) return false;
+        auto* manager = CubismFramework::GetIdManager();
+        pose.duration = duration;
+        pose.elapsed = 0;
+        pose.hold = hold;
+        pose.active = true;
+        if (gestures) gestures->StopAllMotions();
+        waitingGestures.clear();
+        pose.parameters.clear();
+        pose.parameters.reserve(targets.size());
+        for (const auto& [name, value] : targets)
+        {
+            if (name.empty() || name.size() > 128 ||
+                name.find_first_of(" \t\r\n") != std::string::npos || !std::isfinite(value) || std::abs(value) > 10000)
+            {
+                pose.active = false;
+                pose.parameters.clear();
+                return false;
+            }
+            auto* id = manager->GetId(name.c_str());
+            pose.parameters.push_back({ id, _model->GetParameterValue(id), value });
+        }
         return true;
     }
 
@@ -762,6 +814,7 @@ public:
     float lidOpen[2] = { 1, 1 };
     float bodyX = 0, bodyY = 0, bodyRoll = 0, bodySquash = 0, anchorY = -0.92f, anchorScale = 1;
     std::map<std::string, ACubismMotion*> motions;
+    PoseControl pose;
     float lookTargetX = 0, lookTargetY = 0, lookX = 0, lookY = 0;
     float swayTargetX = 0, swayTargetY = 0, swayX = 0, swayY = 0;
     size_t textureBytes = 0;
@@ -912,6 +965,29 @@ void Exec(const std::string& line, Pet& pet, View& view)
         std::string name;
         std::getline(input >> std::ws, name);
         if (name.empty() || !pet.PlayMotion(name)) fprintf(stderr, "没有这个动作: %s\n", name.c_str());
+        return;
+    }
+    if (command == "pose")
+    {
+        float duration = 0;
+        int hold = 0;
+        size_t count = 0;
+        bool valid = static_cast<bool>(input >> duration >> hold >> count) &&
+            std::isfinite(duration) && duration >= 0.1f && duration <= 10.0f &&
+            (hold == 0 || hold == 1) && count > 0 && count <= 512;
+        std::vector<std::pair<std::string, float>> targets;
+        if (valid) targets.reserve(count);
+        for (size_t i = 0; valid && i < count; i++)
+        {
+            std::string id;
+            float value = 0;
+            if (!(input >> id >> value) || !std::isfinite(value)) valid = false;
+            else targets.emplace_back(std::move(id), value);
+        }
+        std::string extra;
+        if (input >> extra) valid = false;
+        if (!valid || !pet.SetPose(duration, hold != 0, targets))
+            fprintf(stderr, "姿势命令无效: %s\n", line.c_str());
         return;
     }
     input >> a >> b >> c;

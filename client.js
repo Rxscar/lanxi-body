@@ -104,6 +104,8 @@ window.__ModuleLoader__.load({
       const [editor, setEditor] = React.useState(null);
       const [sourcePath, setSourcePath] = React.useState('');
       const [newParameter, setNewParameter] = React.useState('');
+      const [poseTransition, setPoseTransition] = React.useState(1.15);
+      const [holdPose, setHoldPose] = React.useState(true);
       const [appearanceShape, setAppearanceShape] = React.useState('');
       const [appearanceExpressions, setAppearanceExpressions] = React.useState(null);
       const selectedShape = appearanceShape || pet?.appearance?.shape || '';
@@ -233,6 +235,19 @@ window.__ModuleLoader__.load({
         try {
           const result = await desktop('play-motion', { sourcePath });
           setNotice(result.message || '动作已开始播放。');
+        } catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+      };
+      const applyMotionPose = async () => {
+        if (!sourcePath) return;
+        setBusy(true); setError(''); setNotice('');
+        try {
+          const result = await desktop('pose-from-motion', {
+            sourcePath,
+            transitionSeconds: Number(poseTransition),
+            hold: holdPose,
+          });
+          setNotice(result.message || '已过渡到选中动作的终点姿势。');
         } catch (e) { setError(e.message); }
         finally { setBusy(false); }
       };
@@ -376,6 +391,15 @@ window.__ModuleLoader__.load({
                 h('button', { className: 'lb-button', disabled: busy, onClick: () => void saveScale() }, '应用大小')),
               h('p', { className: 'lb-muted' }, '可调范围 25%–300%，只改变桌宠显示大小。')))
           : tab === 'motion' ? h(React.Fragment, null,
+            h('section', { className: 'lb-section' },
+              h('h3', null, '通用姿势控制'),
+              h('p', { className: 'lb-muted' }, '先在下方选一个当前模型或动作库里的动作，再把它所有参数曲线的终点平滑应用成姿势。适用于不同模型，不会重播整段动作。'),
+              h('div', { className: 'lb-row' },
+                h('div', { className: 'lb-field' }, h('label', null, '过渡时间（秒）'),
+                  h('input', { type: 'number', min: 0.1, max: 10, step: 0.1, value: poseTransition, disabled: busy, onChange: e => setPoseTransition(e.target.value) })),
+                h('label', { className: 'lb-switch' }, h('span', null, '过渡后保持姿势'),
+                  h('input', { type: 'checkbox', checked: holdPose, disabled: busy, onChange: e => setHoldPose(e.target.checked) })),
+                h('button', { className: 'lb-button', disabled: busy || !sourcePath, onClick: () => void applyMotionPose() }, '应用选中动作的终点姿势'))),
             h('section', { className: 'lb-section' },
               h('h3', null, '动作库'),
               h('p', { className: 'lb-muted' }, pet.activeModel ? `当前模型：${pet.models.find(item => item.path === pet.activeModel)?.name || pet.activeModel}` : '先导入并应用一个模型。'),

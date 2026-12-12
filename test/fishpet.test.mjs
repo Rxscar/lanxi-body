@@ -112,6 +112,15 @@ test('桌宠桥只从本机 api.json 读取口令，并转接说话工具', asyn
   assert.deepEqual(JSON.parse(requests.filter(item => item.url.endsWith('/panel/action')).at(-1).options.body), {
     action: 'play-motion', payload: { sourcePath: 'C:\\models\\motion.motion3.json' },
   });
+  assert.deepEqual(await bridge.panel('pose-from-motion', {
+    sourcePath: 'C:\\models\\motion.motion3.json',
+    transitionSeconds: 1.15,
+    hold: true,
+  }), { scale: 1.5 });
+  assert.deepEqual(JSON.parse(requests.filter(item => item.url.endsWith('/panel/action')).at(-1).options.body), {
+    action: 'pose-from-motion',
+    payload: { sourcePath: 'C:\\models\\motion.motion3.json', transitionSeconds: 1.15, hold: true },
+  });
   await assert.rejects(bridge.panel('unapproved-command'), /操作无效/);
   assert.ok(requests.every(item => item.options.headers.authorization === `Bearer ${token}`));
   assert.equal(requests.find(item => item.url.endsWith('/call/say')).options.signal.testTimeoutMs, 200_000);

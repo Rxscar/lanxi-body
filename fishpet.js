@@ -12,7 +12,7 @@ const FISHPET_LOG_LIMIT = 128 * 1024;
 const FISHPET_BUILD_OUTPUT_LIMIT = 8 * 1024;
 const FISHPET_LOG_DEDUPE_MS = 60_000;
 const PANEL_ACTIONS = new Set([
-  'set-scale', 'set-appearance', 'apply-model', 'apply-motion',
+  'set-scale', 'set-appearance', 'pose-from-motion', 'apply-model', 'apply-motion',
   'import-model-zip', 'import-motion-zip',
   'import-voice-zip', 'import-voice-file', 'import-reference',
   'save-speech', 'test-speech',

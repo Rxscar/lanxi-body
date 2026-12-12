@@ -24,8 +24,8 @@ internal sealed class Behavior
 
     internal static readonly IReadOnlyDictionary<string, Mood> Moods = new Dictionary<string, Mood>
     {
-        ["问候"] = new([], [("EyeSmile", 1), ("ParamMouthForm", 1)], 4.4, [("FaceAngleZ", "0:0 .5:7 1:5 1.5:0 3.4:0 3.8:7 4.4:0"), ("LeanInput", "0:0 1.1:0 1.7:-11 2.6:-11 3.3:0"), ("FaceAngleY", "0:0 1.1:0 1.7:-19 2.2:-17 2.6:-19 3.3:0"), ("ViewSquash", "0:0 1.1:0 1.7:.04 2.6:.04 3.3:0"), ("EyeOpen", "0:0 1.2:0 1.6:-1 2.7:-1 3.1:0 4.4:0")], ("默认手切举手", "举手切默认手")),
-        ["告别"] = new([], [("EyeSmile", 1), ("ParamMouthForm", 1)], 3, [("FaceAngleZ", "0:0 .4:6 .8:0"), ("LeanInput", "0:0 .7:0 1.3:-12 2.6:-12 3:0"), ("FaceAngleY", "0:0 .7:0 1.3:-19 2.6:-19 3:0"), ("ViewSquash", "0:0 .7:0 1.3:.04 2.6:.04 3:0"), ("EyeOpen", "0:0 .8:0 1.2:-1 2.6:-1 3:0")], ("默认手切举手", "举手切默认手")),
+        ["问候"] = new([], [("EyeSmile", 1), ("ParamMouthForm", 1)], 4.4, [("FaceAngleZ", "0:0 .5:7 1:5 1.5:0 3.4:0 3.8:7 4.4:0"), ("LeanInput", "0:0 1.1:0 1.7:-11 2.6:-11 3.3:0"), ("FaceAngleY", "0:0 1.1:0 1.7:-19 2.2:-17 2.6:-19 3.3:0"), ("ViewSquash", "0:0 1.1:0 1.7:.04 2.6:.04 3.3:0"), ("EyeOpen", "0:0 1.2:0 1.6:-1 2.7:-1 3.1:0 4.4:0")], ("hand-up", "hand-down")),
+        ["告别"] = new([], [("EyeSmile", 1), ("ParamMouthForm", 1)], 3, [("FaceAngleZ", "0:0 .4:6 .8:0"), ("LeanInput", "0:0 .7:0 1.3:-12 2.6:-12 3:0"), ("FaceAngleY", "0:0 .7:0 1.3:-19 2.6:-19 3:0"), ("ViewSquash", "0:0 .7:0 1.3:.04 2.6:.04 3:0"), ("EyeOpen", "0:0 .8:0 1.2:-1 2.6:-1 3:0")], ("hand-up", "hand-down")),
         ["落地"] = new(["圈圈眼"], [("BrowInnerUp", .6), ("ParamMouthOpenY", .2)], 1.25, [("ViewSquash", "0:0 .1:.06 .3:-.02 .5:.015 .75:0"), ("FaceAngleY", "0:0 .1:-10 .75:0"), ("FaceAngleX", "0:0 .5:0 .65:-8 .8:8 .95:-6 1.1:4 1.3:0"), ("EyeOpen", "0:0 1.15:0 1.25:-1 1.4:0")]),
         ["害羞"] = new(["脸红"], [("FaceAngleY", -12), ("FaceAngleX", 10), ("FaceAngleZ", 9), ("ParamEyeBallX", -.6), ("ParamEyeBallY", -.5), ("MouthPressLipOpen", .6)], 3, [("FaceAngleZ", "0:0 .5:2 1:-1 1.6:2 2.2:-1 3:0"), ("ViewSquash", "0:0 .4:.02 2.4:.02 3:0")]),
         ["生气"] = new(["黑脸"], [("CheeckPuff", 1), ("ParamBrowLY", -.8), ("ParamBrowRY", -.8), ("ParamBrowLAngle", -1), ("ParamBrowRAngle", -1), ("FaceAngleX", -14), ("FaceAngleY", -6)], 3, [("FaceAngleX", "0:0 .15:-8 .3:6 .45:-5 .6:3 .8:0"), ("ViewSquash", "0:0 .08:.04 .25:0 1:0"), ("LeanInput", "0:0 .2:8 1.6:6 2.2:0")]),
@@ -33,14 +33,14 @@ internal sealed class Behavior
         ["委屈"] = new(["流泪"], [("BrowInnerUp", 1), ("Mouthpucker", 1), ("FaceAngleY", -10), ("FaceAngleZ", -6)], 3, [("ViewSquash", "0:0 .4:.03 2.4:.025 3:0"), ("FaceAngleX", "0:0 .4:-3 .9:2 1.4:-3 1.9:2 3:0")]),
         // The hunger response reuses the model's mouth and eye channels: a small pout and a brief sideways glance.
         ["饿"] = new([], [("Mouthpucker", .6)], 2.5, [("ParamEyeBallX", "0:0 .25:-.55 .55:-.35 .8:0 1.05:-.5 1.35:-.2 1.7:0")]),
-        ["开心"] = new([], [("EyeSmile", 1), ("EyeOpen", 0), ("ParamMouthForm", 1), ("ParamMouthOpenY", .5), ("FaceAngleY", 6)], 3, [("FaceAngleZ", "0:0 .3:-10 .7:10 1.1:-8 1.5:6 2:0"), ("FaceAngleY", "0:0 .3:6 .7:2 1.1:6 1.5:2 2:0")], ("默认手切举手", "举手切默认手")),
+        ["开心"] = new([], [("EyeSmile", 1), ("EyeOpen", 0), ("ParamMouthForm", 1), ("ParamMouthOpenY", .5), ("FaceAngleY", 6)], 3, [("FaceAngleZ", "0:0 .3:-10 .7:10 1.1:-8 1.5:6 2:0"), ("FaceAngleY", "0:0 .3:6 .7:2 1.1:6 1.5:2 2:0")], ("hand-up", "hand-down")),
         ["心虚"] = new(["流冷汗"], [("ParamEyeBallX", .8), ("ParamEyeBallY", .3), ("MouthX", .6), ("ParamMouthForm", -.5), ("FaceAngleX", 14), ("FaceAngleY", -8)], 3, [("FaceAngleZ", "0:0 .3:-4 .6:2 .9:-3 1.2:2 1.5:-2 2:0"), ("ViewSquash", "0:0 .3:.03 2:.02 2.6:0"), ("LeanInput", "0:0 .3:6 2:5 2.6:0")], Pushed: true),
         ["震惊"] = new(["圈圈眼"], [("ParamMouthOpenY", .8), ("JawOpen", .5), ("FaceAngleX", -16), ("FaceAngleY", -8), ("ParamEyeBallX", -.6), ("ParamEyeBallY", -.5)], 3, [("ViewSquash", "0:0 .06:.06 .18:-.05 .4:.05 .6:0"), ("ViewY", "0:0 .06:0 .2:.06 .4:0"), ("FaceAngleY", "0:0 .2:16 .5:4 1.4:0")], Pushed: true),
-        ["思考"] = new([], [("ParamEyeBallY", .7), ("ParamEyeBallX", .4), ("FaceAngleZ", 12), ("FaceAngleY", 6), ("BrowInnerUp", .6)], 3.4, [("FaceAngleX", "0:0 .6:4 1.4:2 2.2:5 3:0")], ("竖手指切出来动画", "竖手指切回默认")),
+        ["思考"] = new([], [("ParamEyeBallY", .7), ("ParamEyeBallX", .4), ("FaceAngleZ", 12), ("FaceAngleY", 6), ("BrowInnerUp", .6)], 3.4, [("FaceAngleX", "0:0 .6:4 1.4:2 2.2:5 3:0")], ("finger-up", "finger-down")),
         ["摸头"] = new(["脸红"], [("EyeSmile", .9), ("ParamMouthForm", 1)], 3, [("FaceAngleY", "0:0 .25:-18 .7:-12 1.1:-19 1.5:-12 1.9:-16 2.4:0"), ("FaceAngleZ", "0:0 .5:14 1.1:-14 1.7:14 2.4:0"), ("ViewRoll", "0:0 .5:2 1.1:-2 1.7:2 2.4:0"), ("ViewSquash", "0:0 .25:.05 1.9:.04 2.4:0")]),
         ["戳脸"] = new(["＞＜"], [("CheeckPuff", .8), ("FaceAngleX", 14), ("FaceAngleZ", 8)], 3, [("FaceAngleX", "0:0 .08:12 .3:6 1.2:0"), ("FaceAngleY", "0:0 .08:-6 .4:-2 1.2:0"), ("ViewSquash", "0:0 .06:.04 .25:0 1.2:0")], Pushed: true),
         ["挨打"] = new(["钢盆", "流冷汗"], [("ParamMouthForm", -.6), ("FaceAngleY", -12)], 4, [("ViewSquash", "0:0 .09:.11 .3:.02 .5:.05 .75:.01 1.4:0"), ("FaceAngleZ", "0:0 .15:10 .4:-8 .65:6 .9:-4 1.2:2 1.6:0"), ("FaceAngleY", "0:0 .1:-12 .5:-4 1.6:0")]),
-        ["护裙"] = new(["黑脸", "脸红"], [("CheeckPuff", .8), ("ParamBrowLY", -.6), ("ParamBrowRY", -.6), ("FaceAngleX", -16), ("FaceAngleY", -8), ("ParamEyeBallX", .5)], 3, [("FaceAngleZ", "0:0 .2:-12 .5:-7 1.6:-8 2.8:0"), ("ViewSquash", "0:0 .12:.05 .35:.01 2.8:0"), ("LeanInput", "0:0 .3:5 2.2:4 2.8:0")], ("默认手切举手", "举手切默认手")),
+        ["护裙"] = new(["黑脸", "脸红"], [("CheeckPuff", .8), ("ParamBrowLY", -.6), ("ParamBrowRY", -.6), ("FaceAngleX", -16), ("FaceAngleY", -8), ("ParamEyeBallX", .5)], 3, [("FaceAngleZ", "0:0 .2:-12 .5:-7 1.6:-8 2.8:0"), ("ViewSquash", "0:0 .12:.05 .35:.01 2.8:0"), ("LeanInput", "0:0 .3:5 2.2:4 2.8:0")], ("hand-up", "hand-down")),
         ["张望"] = new([], [], 3.4, [("FaceAngleX", "0:0 .5:24 .8:22 1.1:25 1.3:24 1.9:-22 2.2:-20 2.5:-23 2.7:-22 3.3:0"), ("FaceAngleY", "0:0 .5:4 1.3:3 1.9:5 2.7:3 3.3:0")]),
         ["哼歌"] = new([], [("EyeSmile", 1), ("EyeOpen", 0), ("ParamMouthForm", 1)], 3.4, [("FaceAngleZ", "0:0 .6:14 1.4:-14 2.2:14 3.2:0"), ("FaceAngleX", "0:0 .6:4 1.4:-4 2.2:4 3.2:0"), ("FaceAngleY", "0:0 .3:3 .6:0 1:3 1.4:0 1.8:3 2.2:0 3.2:0")]),
         ["打哈欠"] = new([], [], 3.6, [("EyeOpen", "0:0 .5:-.5 .9:-1 2.3:-1 2.7:-.45 3.1:-.4 3.6:0"), ("ParamMouthOpenY", "0:0 .5:.4 1:1 2.1:1 2.6:0"), ("JawOpen", "0:0 .5:.3 1:1 2.1:1 2.6:0"), ("BrowInnerUp", "0:0 .8:.9 2.1:.9 2.7:0"), ("FaceAngleY", "0:0 .9:12 2.1:14 2.8:-3 3.6:0"), ("FaceAngleZ", "0:0 .9:7 2.1:9 3.2:0"), ("LeanInput", "0:0 .9:7 2.1:8 3:0"), ("ViewSquash", "0:0 .9:-.025 2.1:-.03 2.6:.015 3.1:0")]),
@@ -48,7 +48,7 @@ internal sealed class Behavior
         ["歪头"] = new([], [("FaceAngleZ", 18), ("FaceAngleX", 5), ("BrowInnerUp", .6), ("ParamBrowLY", .4), ("ParamBrowRY", .4), ("ParamEyeBallY", .2)], 3.2, [("FaceAngleZ", "0:0 .25:4 .5:0"), ("EyeOpen", "0:0 1.1:0 1.2:-1 1.32:0 1.48:-1 1.6:0 3.2:0")], Pushed: true),
         ["发呆"] = new([], [], 4.6, [("EyeOpen", "0:0 .9:-.45 3.1:-.5 3.25:-1 3.4:0 4.6:0"), ("ParamEyeBallY", "0:0 .9:.45 3.1:.45 3.4:0"), ("ParamMouthOpenY", "0:0 1:.3 3.1:.3 3.3:0"), ("JawOpen", "0:0 1:.18 3.1:.18 3.3:0"), ("FaceAngleY", "0:0 1:-3 3.1:-4 3.35:3 3.8:0"), ("FaceAngleX", "0:0 3.2:0 3.35:-7 3.55:6 3.75:-3 4:0"), ("ViewSquash", "0:0 1:.015 3.1:.015 3.35:0")]),
         ["叹气"] = new([], [], 3.6, [("LeanInput", "0:0 .8:5 1.8:-7 2.8:-6 3.5:0"), ("FaceAngleY", "0:0 .8:7 1.8:-9 2.8:-8 3.5:0"), ("ViewSquash", "0:0 .8:-.02 1.2:-.02 1.9:.03 2.8:.025 3.5:0"), ("EyeOpen", "0:0 .8:-.2 1.8:-.6 2.8:-.55 3.5:0"), ("ParamMouthOpenY", "0:0 1.1:0 1.4:.3 2.2:.12 2.6:0"), ("MouthFunnel", "0:0 1.1:0 1.4:.9 2.2:.6 2.6:0"), ("BrowInnerUp", "0:0 1:.6 2.8:.6 3.5:0")]),
-        ["玩狗尾草"] = new([], [("ParamEyeBallX", -.7), ("ParamEyeBallY", -.3), ("EyeOpen", .75), ("EyeSmile", 1), ("ParamMouthForm", 1)], 5.4, [("FaceAngleX", "0:0 .5:0 1.2:-10 4.7:-10 5.4:0"), ("FaceAngleZ", "0:0 .5:0 1.2:8 1.9:3 2.6:9 3.3:3 4:9 4.7:6 5.4:0"), ("FaceAngleY", "0:0 .5:0 1.2:-5 4.7:-5 5.4:0")], ("狗尾草切换出来", "狗尾草切回默认手")),
+        ["玩狗尾草"] = new([], [("ParamEyeBallX", -.7), ("ParamEyeBallY", -.3), ("EyeOpen", .75), ("EyeSmile", 1), ("ParamMouthForm", 1)], 5.4, [("FaceAngleX", "0:0 .5:0 1.2:-10 4.7:-10 5.4:0"), ("FaceAngleZ", "0:0 .5:0 1.2:8 1.9:3 2.6:9 3.3:3 4:9 4.7:6 5.4:0"), ("FaceAngleY", "0:0 .5:0 1.2:-5 4.7:-5 5.4:0")], ("grass-up", "grass-down")),
     };
     // What she does by herself when left alone. A hand only comes up as part of one of these: a gesture on
     // its own for no reason looked odd (the owner, 2026-11-02). Late at night she gets sleepy.
@@ -162,7 +162,7 @@ internal sealed class Behavior
         // Only what turns with the side flips: squashing, leaning, nodding and her eyelids stay as they are.
         foreach (var (id, keys) in next.Motion) send($"anim {id} {(next.Pushed && side < 0 && Sided.Contains(id) ? Mirrored(keys) : keys)}");
         motionUntil = now.AddSeconds(next.Motion.Max(track => Seconds(track.Keys)) * .6);
-        if (next.Gesture is { } hand && HandBusy?.Invoke() != true) { moodGesture = hand; send($"motion {hand.On}"); }
+        if (next.Gesture is { } hand && HandBusy?.Invoke() != true) { moodGesture = hand; send(ModelPose.Request(hand.On)); }
     }
 
     // What turns with the side she was touched on, held as well as moved.
@@ -190,7 +190,7 @@ internal sealed class Behavior
         // What she wears by the owner's choice stays on when a mood that also used it ends.
         foreach (var expression in mood.Expressions) if (!keep.Contains(expression)) send($"exp {expression} 0");
         foreach (var (id, _) in mood.Parameters) send($"clear {id}");
-        if (moodGesture is { } hand) { send($"motion {hand.Off}"); moodGesture = null; }
+        if (moodGesture is { } hand) { send(ModelPose.Request(hand.Off)); moodGesture = null; }
         mood = null; Showing = null;
         Ended?.Invoke();
     }

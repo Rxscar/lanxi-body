@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 
@@ -17,6 +19,42 @@ internal sealed record Shape(string Id, string Label, string? Body, float Zoom, 
         new("full", "全身", null, 1, 0, 340, 680, .11, .2, .96, .15, -.92f, 1.7f),
     };
     internal static Shape Find(string? id) => All.FirstOrDefault(shape => shape.Id == id) ?? All[0];
+}
+
+// A pose is a set of arbitrary model parameters and their targets. Keeping it in one renderer command makes the
+// interface work with different models instead of assuming a fixed set of arm or body parameter IDs.
+internal sealed record ModelPose(string Id, double TransitionSeconds, bool HoldAfterTransition,
+    IReadOnlyDictionary<string, double> Parameters)
+{
+    private static readonly HashSet<string> SupportedIds =
+        ["hand-up", "hand-down", "finger-up", "finger-down", "grass-up", "grass-down", "neutral"];
+
+    internal static string Request(string id)
+    {
+        if (!SupportedIds.Contains(id)) throw new ArgumentException("这个姿势名称无效。", nameof(id));
+        return "set_pose " + id;
+    }
+
+    internal string RendererCommand()
+    {
+        if (!double.IsFinite(TransitionSeconds) || TransitionSeconds is < 0.1 or > 10)
+            throw new ArgumentOutOfRangeException(nameof(TransitionSeconds), "姿势过渡时间需在 0.1 到 10 秒之间。");
+        if (Parameters.Count is < 1 or > 512)
+            throw new ArgumentException("姿势参数数量需在 1 到 512 个之间。", nameof(Parameters));
+
+        var values = new List<string>(Parameters.Count * 2);
+        foreach (var (id, value) in Parameters.OrderBy(item => item.Key, StringComparer.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || id.Any(char.IsWhiteSpace) || id.Any(char.IsControl))
+                throw new ArgumentException("模型参数 ID 无效。", nameof(Parameters));
+            if (!double.IsFinite(value) || Math.Abs(value) > 10000)
+                throw new ArgumentException("姿势参数值无效。", nameof(Parameters));
+            values.Add(id);
+            values.Add(value.ToString("0.######", CultureInfo.InvariantCulture));
+        }
+        return FormattableString.Invariant(
+            $"pose {TransitionSeconds:0.###} {(HoldAfterTransition ? 1 : 0)} {Parameters.Count} {string.Join(' ', values)}");
+    }
 }
 
 // Where things are. The plugin folder holds bin\ (this program), renderer\build\Release (the renderer each

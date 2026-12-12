@@ -144,7 +144,30 @@ internal sealed class PetWindow : Window
         Closed += (_, _) => { settingsWindow?.Close(); server?.Dispose(); api?.Dispose(); player?.Dispose(); bubble.Close(); };
     }
 
-    private void Send(string command) => player?.Send(command);
+    private void Send(string command)
+    {
+        const string prefix = "set_pose ";
+        if (command.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            string poseId = command[prefix.Length..].Trim();
+            try
+            {
+                if (model != null && ModelLibrary.Pose(model, poseId) is { } pose)
+                {
+                    Places.Log("姿势 " + poseId + " => " + pose.RendererCommand());
+                    player?.Send(pose.RendererCommand());
+                    return;
+                }
+                Places.Log("模型没有这个内置姿势：" + poseId);
+            }
+            catch (Exception error) when (error is IOException or JsonException or InvalidDataException)
+            {
+                Places.Log("读取内置姿势失败：" + poseId + " " + error.Message);
+            }
+            return;
+        }
+        player?.Send(command);
+    }
 
     internal void PlayMotion(string name)
     {
@@ -288,6 +311,26 @@ internal sealed class PetWindow : Window
             }
             case "set-appearance":
                 return await SetPanelAppearanceAsync(args);
+            case "pose-from-motion":
+            {
+                string sourcePath = RequiredPanelText(args, "sourcePath", 4000);
+                string? currentModel = await Dispatcher.InvokeAsync(() => model).Task;
+                if (currentModel == null) throw new InvalidOperationException("还没有正在使用的模型。");
+                string? library = await Dispatcher.InvokeAsync(() => settings.MotionLibraryFor(model)).Task;
+                var source = ModelLibrary.MotionFiles(currentModel, library)
+                    .FirstOrDefault(item => SamePath(item.Path, sourcePath));
+                if (source == null) throw new ArgumentException("请选择当前模型或已应用动作库中的动作。");
+                bool hold = ReadOptionalBoolean(args, "hold", true);
+                double? transition = ReadOptionalNumber(args, "transitionSeconds", .1, 10);
+                ModelPose pose = ModelLibrary.PoseFromMotion(source.Path, hold, transition);
+                await Dispatcher.InvokeAsync(() => player?.Send(pose.RendererCommand())).Task;
+                return new
+                {
+                    ok = true,
+                    motion = source.Name,
+                    message = $"已用 {pose.Parameters.Count} 个模型参数过渡到“{source.Name}”的终点姿势。",
+                };
+            }
             case "apply-model":
             case "apply-motion":
             {
@@ -1126,6 +1169,41 @@ internal sealed class PetWindow : Window
                 note = string.Join(" ", new[] { note, speechNotice }.Where(value => !string.IsNullOrWhiteSpace(value)));
                 return Tools.Text(note.Length == 0 ? new { started = true, bubbles = bubbles.Count, said = Body.Strip(text) }
                     : (object)new { started = true, bubbles = bubbles.Count, said = Body.Strip(text), note });
+            case "set_pose":
+                if (model == null) throw new InvalidOperationException("还没有正在使用的模型。");
+                string requestedMotion = Tools.RequiredText(args, "motion", 200);
+                string? currentLibrary = settings.MotionLibraryFor(model);
+                var matchingMotions = ModelLibrary.MotionFiles(model, currentLibrary)
+                    .Where(item => string.Equals(
+                        Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.Path)),
+                        requestedMotion, StringComparison.Ordinal))
+                    .ToArray();
+                if (matchingMotions.Length == 0)
+                    throw new ArgumentException("motion 要填写 get_state 返回的 availableMotions 中的动作名。");
+                if (matchingMotions.Length > 1)
+                    throw new ArgumentException("当前有多个同名动作，请先在面板里选中要用的动作。");
+                bool holdPose = args.TryGetProperty("hold", out var holdValue) &&
+                    holdValue.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? holdValue.GetBoolean()
+                    : true;
+                double? poseTransition = null;
+                if (args.TryGetProperty("transitionSeconds", out var transitionValue))
+                {
+                    if (!transitionValue.TryGetDouble(out double poseDurationSeconds) ||
+                        !double.IsFinite(poseDurationSeconds) || poseDurationSeconds is < .1 or > 10)
+                        throw new ArgumentException("transitionSeconds 需在 0.1 到 10 秒之间。");
+                    poseTransition = poseDurationSeconds;
+                }
+                ModelPose selectedPose = ModelLibrary.PoseFromMotion(matchingMotions[0].Path, holdPose, poseTransition);
+                Send(selectedPose.RendererCommand());
+                return Tools.Text(new
+                {
+                    motion = requestedMotion,
+                    parameters = selectedPose.Parameters.Count,
+                    started = true,
+                    held = holdPose,
+                    message = $"正在用 {selectedPose.Parameters.Count} 个模型参数过渡到“{requestedMotion}”的终点姿势。",
+                });
             case "look_in_mirror":
                 var pose = Tools.OptionalText(args, "try");
                 IReadOnlyList<BitmapSource> shots = pose != null ? await TryInMirror(pose, token) : Snapshot() is { } now ? [now] : [];
@@ -1230,7 +1308,29 @@ internal sealed class PetWindow : Window
         update = updates.Latest is { } found ? new { current = found.Current, latest = found.Latest, behind = found.Behind, changes = found.Changes, guide = found.Guide } : null,
         idle_seconds = settings.IdleSeconds, position = new { Left, Top }, saying = speech.IsSaying, reaction = behavior.Showing, trouble,
         availableExpressions = ModelLibrary.Expressions(model).Select(item => item.Name).ToArray(),
+        availableMotions = model == null ? [] : ModelLibrary.MotionFiles(model, settings.MotionLibraryFor(model))
+            .Select(item => new
+            {
+                name = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(item.Path)),
+                source = item.Source,
+            }).ToArray(),
     };
+
+    private static bool ReadOptionalBoolean(JsonElement args, string name, bool fallback)
+    {
+        if (!args.TryGetProperty(name, out var value)) return fallback;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new ArgumentException(name + " 必须是 true 或 false。");
+        return value.GetBoolean();
+    }
+
+    private static double? ReadOptionalNumber(JsonElement args, string name, double minimum, double maximum)
+    {
+        if (!args.TryGetProperty(name, out var value)) return null;
+        if (!value.TryGetDouble(out double number) || !double.IsFinite(number) || number < minimum || number > maximum)
+            throw new ArgumentException($"{name} 需在 {minimum} 到 {maximum} 之间。");
+        return number;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint { public int X, Y; }

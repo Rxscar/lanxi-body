@@ -150,6 +150,37 @@ test('DSH 面板只把当前选中的动作播放请求转给桌宠桥', async t
   assert.deepEqual(response, { ok: true, message: '正在播放动作。' });
 });
 
+test('DSH 面板把通用终点姿势请求转给桌宠桥', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'lanxi-gui-set-pose-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let called;
+  const handler = guiHandler({ agents: { list: () => [] } }, dir, {
+    async panel(operation, payload) { called = { operation, payload }; return { ok: true, pose: 'selected motion end' }; },
+  });
+  let status, response;
+  await handler({
+    method: 'POST',
+    headers: { host: 'localhost:3000', 'x-lanxi-body': 'panel', 'content-type': 'application/json' },
+    socket: { remoteAddress: '127.0.0.1' },
+    async *[Symbol.asyncIterator]() {
+      yield Buffer.from(JSON.stringify({
+        action: 'desktop',
+        operation: 'pose-from-motion',
+        payload: { sourcePath: 'C:\\models\\motion.motion3.json', transitionSeconds: 1.15, hold: true },
+      }));
+    },
+  }, {
+    writeHead(code) { status = code; },
+    end(value) { response = JSON.parse(value); },
+  });
+  assert.equal(status, 200);
+  assert.deepEqual(called, {
+    operation: 'pose-from-motion',
+    payload: { sourcePath: 'C:\\models\\motion.motion3.json', transitionSeconds: 1.15, hold: true },
+  });
+  assert.deepEqual(response, { ok: true, pose: 'selected motion end' });
+});
+
 test('DSH 面板分块上传只接受本机 ZIP，并在桌宠导入后清理暂存文件', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'lanxi-panel-upload-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

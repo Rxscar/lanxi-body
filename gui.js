@@ -23,7 +23,7 @@ const PANEL_UPLOAD_KINDS = Object.freeze({
   'voice-reference': { extension: '.wav', maximumBytes: 512 * 1024 ** 2, operation: 'import-reference' },
 });
 const PANEL_OPERATIONS = new Set([
-  'state', 'set-scale', 'set-appearance', 'apply-model', 'apply-motion',
+  'state', 'set-scale', 'set-appearance', 'pose-from-motion', 'apply-model', 'apply-motion',
   'save-speech', 'test-speech', 'motion-data', 'load-motion', 'save-motion', 'play-motion',
 ]);
 

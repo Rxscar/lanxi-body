@@ -120,6 +120,86 @@ internal static class ModelLibrary
         return name;
     }
 
+    // These aliases keep the bundled model's spoken cues working. The actual pose representation and
+    // motion reader are generic: any motion's parameter curves can be converted into a timed pose.
+    private static readonly IReadOnlyDictionary<string, string> PoseSources =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["hand-up"] = "默认手切举手.motion3.json",
+            ["hand-down"] = "举手切默认手.motion3.json",
+            ["finger-up"] = "竖手指切出来动画.motion3.json",
+            ["finger-down"] = "竖手指切回默认.motion3.json",
+            ["grass-up"] = "狗尾草切换出来.motion3.json",
+            ["grass-down"] = "狗尾草切回默认手.motion3.json",
+            ["neutral"] = "举手切默认手.motion3.json",
+        };
+
+    internal static ModelPose? Pose(string? modelFile, string poseId)
+    {
+        if (string.IsNullOrWhiteSpace(modelFile) || !PoseSources.TryGetValue(poseId, out var source)) return null;
+        string? folder = Path.GetDirectoryName(Path.GetFullPath(modelFile));
+        if (folder == null) return null;
+        string motionPath = Path.Combine(folder, "Animation", source);
+        if (!File.Exists(motionPath)) return null;
+
+        ModelPose pose = PoseFromMotion(motionPath, holdAfterTransition: !poseId.EndsWith("-down", StringComparison.Ordinal) && poseId != "neutral");
+        var parameters = Enumerable.Range(1, 3).Select(index => "Movement" + index)
+            .Concat(Enumerable.Range(56, 7).Select(index => "Param" + index))
+            .ToDictionary(id => id, _ => 0.0, StringComparer.Ordinal);
+        foreach (var (id, value) in pose.Parameters) parameters[id] = value;
+        bool neutral = poseId == "neutral" || poseId.EndsWith("-down", StringComparison.Ordinal);
+        if (neutral)
+        {
+            // These aliases are a small compatibility adapter for the bundled model's spoken hand cues. The
+            // general pose reader below is parameter-agnostic and does not rely on these names.
+            foreach (string movement in new[] { "Movement1", "Movement2", "Movement3" }) parameters[movement] = 0;
+            foreach (string id in parameters.Keys.Where(id => id.StartsWith("Param", StringComparison.Ordinal)).ToArray())
+                if (Math.Abs(parameters[id]) < 0.005) parameters[id] = 0;
+        }
+        return pose with { Id = poseId, HoldAfterTransition = !neutral, Parameters = parameters };
+    }
+
+    internal static ModelPose PoseFromMotion(string motionPath, bool holdAfterTransition = true, double? transitionSeconds = null)
+    {
+        string fullPath = Path.GetFullPath(motionPath);
+        if (!File.Exists(fullPath)) throw new FileNotFoundException("没有找到选中的动作文件。", fullPath);
+
+        using var document = JsonDocument.Parse(File.ReadAllText(fullPath));
+        var root = document.RootElement;
+        if (!TryProperty(root, "Meta", out var meta) ||
+            !TryProperty(meta, "Duration", out var durationValue) ||
+            !durationValue.TryGetDouble(out double duration) || !double.IsFinite(duration) || duration <= 0)
+            throw new InvalidDataException(Path.GetFileName(fullPath) + " 的动作时长无效。");
+        double transition = transitionSeconds ?? Math.Clamp(duration, 0.1, 10);
+        if (!double.IsFinite(transition) || transition is < 0.1 or > 10)
+            throw new ArgumentOutOfRangeException(nameof(transitionSeconds), "姿势过渡时间需在 0.1 到 10 秒之间。");
+        if (!TryProperty(root, "Curves", out var curves) || curves.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException(Path.GetFileName(fullPath) + " 缺少动作曲线。");
+
+        var parameters = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var curve in curves.EnumerateArray())
+        {
+            if (!TryProperty(curve, "Target", out var target) || target.ValueKind != JsonValueKind.String || target.GetString() != "Parameter" ||
+                !TryProperty(curve, "Id", out var idValue) || idValue.ValueKind != JsonValueKind.String)
+                continue;
+            string id = idValue.GetString()!;
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || id.Any(char.IsWhiteSpace) || id.Any(char.IsControl))
+                throw new InvalidDataException(Path.GetFileName(fullPath) + " 含无效的模型参数 ID。");
+            if (!TryProperty(curve, "Segments", out var segments) || segments.ValueKind != JsonValueKind.Array ||
+                segments.GetArrayLength() < 2)
+                throw new InvalidDataException(Path.GetFileName(fullPath) + " 的 " + id + " 曲线不完整。");
+            var last = segments[segments.GetArrayLength() - 1];
+            if (!last.TryGetDouble(out double value) || !double.IsFinite(value) ||
+                !segments[segments.GetArrayLength() - 2].TryGetDouble(out _))
+                throw new InvalidDataException(Path.GetFileName(fullPath) + " 的 " + id + " 曲线终点无效。");
+            parameters[id] = value;
+            if (parameters.Count > 512) throw new InvalidDataException("一个姿势最多支持 512 个模型参数。");
+        }
+        if (parameters.Count == 0) throw new InvalidDataException(Path.GetFileName(fullPath) + " 没有可用于姿势的参数曲线。");
+        return new ModelPose(Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(fullPath)),
+            transition, holdAfterTransition, parameters);
+    }
+
     internal static string CreateMotionLibrary(string name = "自定义动作")
     {
         var parent = Path.Combine(Places.Root, "motions");

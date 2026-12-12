@@ -1,5 +1,6 @@
 // Her reflexes and her body language, checked without a window or a renderer: what commands they send.
 using FishPet;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -12,6 +13,7 @@ VerifyHttpHealthIdentity();
 await VerifyParentProcessGuard();
 VerifyUpdateReminders();
 VerifyAppearanceSelection();
+VerifyBuiltInPoses();
 VerifyMotionDocuments();
 VerifyModelManagement();
 await VerifySpeechSynthesis();
@@ -103,7 +105,7 @@ void VerifyLive2DBehavior()
     sent.Clear();
     live2d.Click("skirt", start.AddSeconds(12));
     // The owner found swinging round her feet like a roly-poly the least natural (2026-11-02).
-    Check(live2d.Showing == "护裙" && Said("motion 默认手切举手") && !sent.Any(command => command.StartsWith("anim ViewRoll ") || command.StartsWith("anim ViewX ")), "touching her skirt she guards it without swaying");
+    Check(live2d.Showing == "护裙" && Said("set_pose hand-up") && !sent.Any(command => command.StartsWith("anim ViewRoll ") || command.StartsWith("anim ViewX ")), "touching her skirt she guards it without swaying");
     live2d.Tick(start.AddSeconds(14), false, 40);
     sent.Clear();
     live2d.DragStart();
@@ -123,9 +125,9 @@ void VerifyLive2DBehavior()
     Check(Said("anim FaceAngleY 0:0 .08:-6 .4:-2 1.2:0") && Said("anim ViewSquash 0:0 .06:.04 .25:0 1.2:0"), "only her turning flips, not her flinch");
     sent.Clear();
     right.Click("hand", start.AddSeconds(10));
-    Check(Said("motion 默认手切举手"), "clicked on the hand she raises it");
+    Check(Said("set_pose hand-up"), "clicked on the hand she raises it");
     right.Tick(start.AddSeconds(14), false, 40);
-    Check(Said("motion 举手切默认手"), "and lowers it again");
+    Check(Said("set_pose hand-down"), "and lowers it again");
 
     var quiet = new Behavior(sent.Add, () => worn, new Random(2));
     sent.Clear();
@@ -154,8 +156,8 @@ void VerifyLive2DBehavior()
         repeated |= name == previous;
         previous = name;
         done.Add(name);
-        strayHand |= sent.Any(command => command.StartsWith("motion ")) && Behavior.Moods[name].Gesture == null;
-        grass |= name == "玩狗尾草" && Said("motion 狗尾草切换出来") && Said("anim FaceAngleX 0:0 .5:0 1.2:-10 4.7:-10 5.4:0");
+        strayHand |= sent.Any(command => command.StartsWith("set_pose ")) && Behavior.Moods[name].Gesture == null;
+        grass |= name == "玩狗尾草" && Said("set_pose grass-up") && Said("anim FaceAngleX 0:0 .5:0 1.2:-10 4.7:-10 5.4:0");
     }
     Check(done.Count == 11 && !repeated, "all her small moves come round, never one twice in a row");
     Check(!strayHand && grass, "a hand comes up only with a move that uses it");
@@ -195,9 +197,9 @@ void VerifyLive2DBehavior()
     body.Apply("吐舌 屑屑眼 -脸红");
     Check(!Did("set TongueOut 1") && Did("exp 屑屑眼 1") && Did("exp 脸红 0"), "the smug eyes bring their own mouth, and a minus takes one thing off");
     acting.Clear();
-    Check(body.Apply("抚胸") >= 1.1 && Did("motion 默认手切举手") && body.HandUp, "her hand comes up and she waits for it");
+    Check(body.Apply("抚胸") >= 1.1 && Did("set_pose hand-up") && body.HandUp, "her hand comes up and she waits for it");
     body.Apply("竖手指");
-    Check(acting.SkipWhile(command => command != "motion 举手切默认手").Contains("motion 竖手指切出来动画"), "one hand at a time");
+    Check(acting.SkipWhile(command => command != "set_pose hand-down").Contains("set_pose finger-up"), "one hand at a time");
     acting.Clear();
     body.Apply("叉腰");
     Check(acting.Count == 0 && body.Unknown.Contains("叉腰"), "what her body cannot do is left out and noted");
@@ -207,8 +209,12 @@ void VerifyLive2DBehavior()
     Check(Did("set FaceAngleZ -16"), "after a reflex her own look comes back");
     acting.Clear();
     body.Apply("恢复");
-    Check(!body.Posing && Did("clear FaceAngleZ") && Did("exp 屑屑眼 0") && Did("motion 竖手指切回默认") && !acting.Any(command => command.StartsWith("exp 体型")),
+    Check(!body.Posing && Did("clear FaceAngleZ") && Did("exp 屑屑眼 0") && Did("set_pose finger-down") && !acting.Any(command => command.StartsWith("exp 体型")),
         "back to how she is, leaving her body type alone");
+    acting.Clear();
+    body.Apply("举手");
+    body.Apply("放下手");
+    Check(acting.SequenceEqual(["set_pose hand-up", "set_pose hand-down"]), "the two requested gesture words raise and lower her hand");
     Check(Body.Strip("〔点头〕好呀〔微笑〕") == "好呀" && !Body.HasCues("好呀"), "the words without her cues");
 
     // Her moves go with her words (the owner, 2026-11-02: "动作要配合语气和句子长短").
@@ -270,7 +276,7 @@ void VerifyLive2DBehavior()
     underneath.Resume(start, 40);
     sent.Clear();
     underneath.Click("hand", start);
-    Check(underneath.Showing == "开心" && !Said("motion 默认手切举手"), "a reflex leaves the hand she has up");
+    Check(underneath.Showing == "开心" && !Said("set_pose hand-up"), "a reflex leaves the hand she has up");
     underneath.Tick(start.AddSeconds(3.1), false, 40);
     Check(restored == 1, "and gives her look back when it ends");
 
@@ -282,26 +288,26 @@ void VerifyLive2DBehavior()
     moods.Show("玩狗尾草", start);
     sent.Clear();
     hands.Apply("竖手指");
-    int putAway = sent.IndexOf("motion 狗尾草切回默认手");
-    Check(putAway >= 0 && sent.IndexOf("motion 竖手指切出来动画") > putAway, "her hand going up puts away the grass a mood of hers holds, first");
+    int putAway = sent.IndexOf("set_pose grass-down");
+    Check(putAway >= 0 && sent.IndexOf("set_pose finger-up") > putAway, "her hand going up puts away the grass a mood of hers holds, first");
     sent.Clear();
     moods.Tick(start.AddSeconds(6), false, 40);
-    Check(moods.Showing == null && !sent.Any(command => command.StartsWith("motion ")), "which the mood then leaves alone");
+    Check(moods.Showing == null && !sent.Any(command => command.StartsWith("set_pose ")), "which the mood then leaves alone");
     hands.Relax();
-    Check(Said("motion 竖手指切回默认"), "and hers goes down when she relaxes");
+    Check(Said("set_pose finger-down"), "and hers goes down when she relaxes");
     moods.Click("hand", start.AddSeconds(20));
     sent.Clear();
     hands.Apply("抚胸");
-    Check(hands.HandUp && !sent.Any(command => command.StartsWith("motion ")), "a hand a reaction raised that she wants too stays up as it is");
+    Check(hands.HandUp && !sent.Any(command => command.StartsWith("set_pose ")), "a hand a reaction raised that she wants too stays up as it is");
     hands.Apply("放下手");
-    Check(Said("motion 举手切默认手"), "and goes down when she says so");
+    Check(Said("set_pose hand-down"), "and goes down when she says so");
 }
 
 // What her body tells her after she speaks, and the guide she learns it from (2026-11-05).
 void VerifyWhatHerBodyTellsHer()
 {
     var unread = Body.Unread("〔瞒一眼:左 坏笑〕那这把〔微皂眉 摆手〕算你〔大哭 快点头×3 -脸红〕强");
-    Check(unread.SequenceEqual([("瞒一眼:左", "瞟一眼"), ("微皂眉", null), ("摆手", null), ("大哭", null)]), "only the words her body cannot read, each with the one word a character away");
+    Check(unread.SequenceEqual([("瞒一眼:左", "瞟一眼"), ("微皂眉", null), ("摆手", "举手"), ("大哭", null)]), "only the words her body cannot read, each with the one word a character away");
     Check(Body.Unread("〔歪一下头:右〕好〔恢复〕〔看过来〕").Count == 0, "nothing for words it knows");
     Check(Body.ActsWithin("〔鼓腮 转头:右〕打错字那叫〔挑一下眉〕活人感") && Body.ActsWithin("好呀〔眯眼笑〕"), "a look after some words moves within");
     Check(!Body.ActsWithin("〔坏笑〕两天两把轮椅") && !Body.ActsWithin("没写"), "only before the words, or none, does not");
@@ -311,7 +317,7 @@ void VerifyWhatHerBodyTellsHer()
     while (folder != null && !File.Exists(Path.Combine(folder.FullName, "prompt", "身体说明.md"))) folder = folder.Parent;
     Check(folder != null, "the body guide is found");
     var guide = File.ReadAllText(Path.Combine(folder!.FullName, "prompt", "身体说明.md"));
-    Check(Body.GuideVersion(guide) == "2026-12-10-1" && guide.TrimEnd().EndsWith("【你的身体·完】（身体说明 2026-12-10-1 版）"), "the guide ends with its version");
+    Check(Body.GuideVersion(guide) == "2026-12-12-2" && guide.TrimEnd().EndsWith("【你的身体·完】（身体说明 2026-12-12-2 版）"), "the guide ends with its version");
     Check(guide.Contains("〔〕里只能写下面这些词") && guide.Contains("挑衅") && guide.Contains("- 苦笑：微笑 八字眉"), "only what her body can do, and the small moves in full");
     var examples = guide.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.StartsWith("- 【") && line.Contains('→')).ToArray();
     Check(examples.Length == 12, "twelve examples");
@@ -579,6 +585,89 @@ void VerifyAppearanceSelection()
     finally { Directory.Delete(root, recursive: true); }
 }
 
+void VerifyBuiltInPoses()
+{
+    string root = Path.Combine(Path.GetTempPath(), "fishpet-poses-" + Guid.NewGuid().ToString("N"));
+    string model = Path.Combine(root, "大肥鱼.model3.json");
+    string animations = Path.Combine(root, "Animation");
+    Directory.CreateDirectory(animations);
+    string Clip(double duration, params (string Id, double Value)[] values) =>
+        JsonSerializer.Serialize(new
+        {
+            Meta = new { Duration = duration },
+            Curves = values.Select(item => new
+            {
+                Target = "Parameter",
+                item.Id,
+                Segments = new[] { 0.0, 0.0, 0.0, duration, item.Value },
+            }).ToArray(),
+        });
+    void Add(string name, double duration, params (string Id, double Value)[] values) =>
+        File.WriteAllText(Path.Combine(animations, name + ".motion3.json"), Clip(duration, values));
+
+    try
+    {
+        Add("默认手切举手", 1.133, ("Movement2", 1), ("Param56", 1), ("Param57", 0),
+            ("Param59", .476), ("Param60", .86), ("Param61", .002), ("Param62", .034));
+        Add("举手切默认手", 1.017, ("Movement2", 0), ("Param56", 1), ("Param57", 0),
+            ("Param59", -.001), ("Param60", 0), ("Param61", .001), ("Param62", -.001));
+        Add("竖手指切出来动画", 1.25, ("Movement3", 1), ("Param56", 1), ("Param57", 0));
+        Add("竖手指切回默认", 1.25, ("Movement3", 0), ("Param56", 1), ("Param57", 0));
+        Add("狗尾草切换出来", 1.233, ("Movement1", 1), ("Param56", 1), ("Param57", 0));
+        Add("狗尾草切回默认手", 1.133, ("Movement1", 0), ("Param56", 1), ("Param57", 0));
+        Add("custom-gesture", 2.4, ("CustomArmRaise", .75), ("ParamCustomTail", .42));
+
+        var hand = ModelLibrary.Pose(model, "hand-up")!;
+        Check(hand.TransitionSeconds == 1.133 && hand.HoldAfterTransition &&
+            hand.Parameters["Movement1"] == 0 && hand.Parameters["Movement2"] == 1 && hand.Parameters["Movement3"] == 0,
+            "the bundled hand cue adapter keeps its other movement switches off");
+        Check(hand.Parameters["Param56"] == 1 && hand.Parameters["Param57"] == 0 && hand.Parameters["Param58"] == 0 &&
+            hand.Parameters["Param59"] == .476 && hand.Parameters["Param60"] == .86 &&
+            hand.Parameters["Param61"] == .002 && hand.Parameters["Param62"] == .034,
+            "the bundled hand cue adapter reads all of its curve targets");
+        var handCommand = hand.RendererCommand().Split(' ');
+        var handTargets = Enumerable.Range(0, int.Parse(handCommand[3], CultureInfo.InvariantCulture))
+            .ToDictionary(index => handCommand[4 + index * 2], index => double.Parse(handCommand[5 + index * 2], CultureInfo.InvariantCulture));
+        Check(handCommand[0] == "pose" && handCommand[1] == "1.133" && handCommand[2] == "1" &&
+            handCommand.Length == 4 + handTargets.Count * 2 && handTargets["Movement2"] == 1 &&
+            handTargets["Param59"] == .476 && handTargets["Param60"] == .86,
+            "the renderer receives a generic parameter map in one timed pose command");
+
+        var generic = ModelLibrary.PoseFromMotion(Path.Combine(animations, "custom-gesture.motion3.json"), true, 1.15);
+        Check(generic.TransitionSeconds == 1.15 && generic.Parameters.Count == 2 &&
+            generic.Parameters["CustomArmRaise"] == .75 && generic.Parameters["ParamCustomTail"] == .42,
+            "any motion's arbitrary parameter curves can become a pose");
+        Check(generic.RendererCommand().Split(' ').SequenceEqual(
+            ["pose", "1.15", "1", "2", "CustomArmRaise", "0.75", "ParamCustomTail", "0.42"]),
+            "generic renderer commands carry dynamic parameter IDs and values");
+
+        var finger = ModelLibrary.Pose(model, "finger-up")!;
+        var grass = ModelLibrary.Pose(model, "grass-up")!;
+        Check(finger.Parameters["Movement1"] == 0 && finger.Parameters["Movement2"] == 0 && finger.Parameters["Movement3"] == 1 &&
+            grass.Parameters["Movement1"] == 1 && grass.Parameters["Movement2"] == 0 && grass.Parameters["Movement3"] == 0,
+            "Movement3 selects the raised finger and Movement1 selects the grass pose");
+
+        var down = ModelLibrary.Pose(model, "hand-down")!;
+        Check(!down.HoldAfterTransition && down.Parameters["Movement1"] == 0 &&
+            down.Parameters["Movement2"] == 0 && down.Parameters["Movement3"] == 0 &&
+            down.Parameters["Param59"] == 0 && down.Parameters["Param61"] == 0 && down.Parameters["Param62"] == 0,
+            "the bundled return cue clears every movement switch and near-zero residual values");
+        Check(ModelLibrary.Pose(model, "missing") == null, "unknown built-in pose names are not accepted");
+        bool badRequestRejected = false;
+        try { ModelPose.Request("pose anything"); }
+        catch (ArgumentException) { badRequestRejected = true; }
+        Check(badRequestRejected, "pose requests cannot inject renderer commands");
+
+        var setPose = Tools.Definitions.Select(tool => JsonSerializer.SerializeToElement(tool))
+            .First(tool => tool.GetProperty("name").GetString() == "set_pose");
+        Check(setPose.GetProperty("inputSchema").GetProperty("properties").GetProperty("motion")
+                .GetProperty("type").GetString() == "string" &&
+            !setPose.GetProperty("inputSchema").GetProperty("properties").GetProperty("motion").TryGetProperty("enum", out _),
+            "the desktop tool accepts motion names generically instead of a fixed hand-action list");
+    }
+    finally { Directory.Delete(root, recursive: true); }
+}
+
 void VerifyMotionDocuments()
 {
     string bundledAction = Directory.Exists(Path.Combine(Places.Root, "model"))
@@ -586,6 +675,9 @@ void VerifyMotionDocuments()
         : "";
     if (File.Exists(bundledAction))
     {
+        var terminalPose = ModelLibrary.PoseFromMotion(bundledAction, holdAfterTransition: true, transitionSeconds: 1.15);
+        Check(terminalPose.Parameters.Count > 0 && terminalPose.TransitionSeconds == 1.15,
+            "a real bundled model action can provide a generic parameter pose");
         var bundled = MotionDraft.Load(bundledAction);
         var roundTrip = JsonNode.Parse(bundled.ToJson())!;
         Check((int)roundTrip["Meta"]!["CurveCount"]! == (int)roundTrip["Curves"]!.AsArray().Count,

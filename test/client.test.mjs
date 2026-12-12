@@ -87,7 +87,8 @@ test('桌宠管理页签在 DSH 设置面板内提供模型、动作编辑和语
     ] }],
   };
   const renderPet = (tab, currentEditor = null, speech = pet.speech) => {
-    hookValues = [pet, '', '', false, tab, 'model-path', '', 1, speech, '', false, null, [parameter], currentEditor, '', parameter.id, false];
+    hookValues = [pet, '', '', false, tab, 'model-path', '', 1, speech, '', false, null,
+      [parameter], currentEditor, 'motion-file', parameter.id, 1.15, true, false];
     hookIndex = 0;
     return petComponent();
   };
@@ -108,6 +109,10 @@ test('桌宠管理页签在 DSH 设置面板内提供模型、动作编辑和语
 
   const motionTab = renderPet('motion', editor);
   assert.match(text(motionTab), /动作编辑器/);
+  assert.match(text(motionTab), /通用姿势控制/);
+  assert.match(text(motionTab), /所有参数曲线的终点/);
+  assert.match(text(motionTab), /应用选中动作的终点姿势/);
+  assert.doesNotMatch(text(motionTab), /handPoses|举手/);
   assert.match(text(motionTab), /播放选中动作/);
   assert.match(text(motionTab), /载入编辑/);
   assert.match(text(motionTab), /关键帧表示/);

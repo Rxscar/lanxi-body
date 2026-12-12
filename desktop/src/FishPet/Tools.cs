@@ -39,6 +39,8 @@ internal static class Tools
             "字按说话的节奏一个个出来，碰到〔〕先做动作，动作跟着后面那段话的长短和语气伸缩。桌面设置里启用语音引擎后，会用配置的声音模型合成 WAV 并播放，嘴按音量动；audio 可选：用本机 WAV 文件覆盖合成语音，〔〕按语音进度做；有语音时整段是一个气泡。" +
             "会等之前的话演完再开始；返回时第一句已经开始说了；返回里有 note 的，是身体想跟你说的话（哪些词没看懂、要不要边说边动，或语音生成未成功）。" + GuideNote,
             """{"text":{"type":"string","minLength":1,"maxLength":2000},"audio":{"type":"string","maxLength":1000}}""", ["text"]),
+        Tool("set_pose", "通用姿势接口：读取当前模型或已应用动作库的一个 motion3 动作，只取它所有参数曲线的终点值并平滑过去，不会把整段动作快速重播。motion 填 get_state 返回的 availableMotions 中的 name；默认按动作文件时长过渡并保持终点姿势。transitionSeconds 可选 0.1–10 秒，hold 可选；要换回模型的默认姿势，可以选对应的回落动作。",
+            """{"motion":{"type":"string","minLength":1,"maxLength":200},"transitionSeconds":{"type":"number","minimum":0.1,"maximum":10},"hold":{"type":"boolean"}}""", ["motion"]),
         Tool("look_in_mirror", "照镜子，看你现在的样子（白底图，只照头到腰）。try 可选：写上想试的神情和动作（〔〕里那些词，不用写括号），" +
             "会先真的做一遍，从头到做完按先后给六张（三列两行，从左到右、从上到下）。", """{"try":{"type":"string","maxLength":200}}""", []),
         Tool("look_back", "回头看你刚才说话时的样子：say 的每句话都会自动拍下来，从头到说完按先后六张，留半小时、最多 20 句。" +
@@ -48,7 +50,7 @@ internal static class Tools
             "用户自己给你戴着眼镜时不叠戴、也不摘。", """{"kind":{"type":"string","minLength":1,"maxLength":40},"active":{"type":"boolean"}}""", ["kind", "active"]),
         Tool("dress", "开关当前 Live2D 模型自带的差分或表情，会一直保持、下次启动也记得。名称从 get_state 返回的 availableExpressions 里照抄；不同模型会有不同名称。wear 是要打开的，remove 是要关闭的。返回现在打开的表达式。",
             """{"wear":{"type":"array","items":{"type":"string"}},"remove":{"type":"array","items":{"type":"string"}}}""", []),
-        Tool("get_state", "读你现在的状态和设置：形态、当前开启的模型表达式、当前模型可用的差分名称（availableExpressions）、帧率、大小、气泡大小和停多久、全屏时藏不藏（现在是不是正藏着）、视线是否跟着鼠标、空闲小动作的间隔、窗口位置、是否正在说话；" +
+        Tool("get_state", "读你现在的状态和设置：形态、当前开启的模型表达式、当前模型可用的差分名称（availableExpressions）、当前模型和动作库的动作名（availableMotions）、帧率、大小、气泡大小和停多久、全屏时藏不藏（现在是不是正藏着）、视线是否跟着鼠标、空闲小动作的间隔、窗口位置、是否正在说话；" +
             "插件有新版本时 update 里写着落后几处改动、各是什么。", "{}"),
         Tool("update_settings", "改设置，只改给了的项，保存下来。shape 体型：small（小只，默认）、chibi（Q 版）、full（全身）；fps 帧率：30、60、90、120；" +
             "scale 大小 0.25–3；bubble_scale 气泡大小 0.5–2（字和气泡一起缩放，跟 scale 无关）；bubble_seconds 说完后气泡停多久：0 按字数自动（5–20 秒，默认），" +

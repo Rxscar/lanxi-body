@@ -17,8 +17,8 @@ internal sealed partial class Body
         (string On, string Off)? Hand = null, bool HandDown = false, (string Id, string Keys)[]? Move = null, string[]? Clear = null, bool Reset = false);
 
     private const double LongestWait = 2.4;
-    private static readonly (string On, string Off) HandToChest = ("默认手切举手", "举手切默认手"), FingerUp = ("竖手指切出来动画", "竖手指切回默认"),
-        Grass = ("狗尾草切换出来", "狗尾草切回默认手");
+    private static readonly (string On, string Off) HandToChest = ("hand-up", "hand-down"), FingerUp = ("finger-up", "finger-down"),
+        Grass = ("grass-up", "grass-down");
 
     private static int Side(string? where) => where == "右" ? -1 : 1;
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -87,7 +87,8 @@ internal sealed partial class Body
         ["冷汗"] = (_, _, _) => new(Overlay: "流冷汗"), ["眼泪"] = (_, _, _) => new(Overlay: "流泪"),
         ["爱心眼"] = (_, _, _) => new(Overlay: "爱心眼"), ["圈圈眼"] = (_, _, _) => new(Overlay: "圈圈眼"),
         ["＞＜"] = (_, _, _) => new(Overlay: "＞＜"), ["><"] = (_, _, _) => new(Overlay: "＞＜"), ["屑屑眼"] = (_, _, _) => new(Overlay: "屑屑眼"),
-        ["抚胸"] = (_, _, _) => new(Hand: HandToChest), ["竖手指"] = (_, _, _) => new(Hand: FingerUp),
+        ["抚胸"] = (_, _, _) => new(Hand: HandToChest), ["举手"] = (_, _, _) => new(Hand: HandToChest),
+        ["竖手指"] = (_, _, _) => new(Hand: FingerUp),
         ["狗尾草"] = (_, _, _) => new(Hand: Grass), ["放下手"] = (_, _, _) => new(HandDown: true),
         // Small things that come and go: how many and how fast is most of what they say (the owner, 2026-11-02).
         ["点头"] = (_, s, n) => new(Move: [("FaceAngleY", Scale(Repeat(n ?? 2, .46, .17, .4, -10, 1, .14), s))]),
@@ -171,7 +172,7 @@ internal sealed partial class Body
 
     // Moves that are reflexes keep their own speed whatever she is saying.
     private static readonly HashSet<string> Reflexes = ["吓一跳", "眨眼", "缩一下"];
-    private const double Beat = .35, HandBeat = .7, StartleBeat = .45;
+    private const double Beat = .35, HandBeat = 1.15, StartleBeat = .45;
 
     // Plays one cue and says how long her words wait before going on. Her moves go with her words (tuned by eye,
     // 2026-11-02: "动作要配合语气和句子长短"): stretched or quickened to the words they come with (spoken: how long
@@ -224,8 +225,8 @@ internal sealed partial class Body
             if (word.Channel is { } channel) channels[channel] = word.Hold!;
             if (word.Overlay is { } overlay && overlays.Add(overlay)) send($"exp {overlay} 1");
             if (word.HandDown || word.Hand != null) TakeOverHand();
-            if (word.HandDown) PutHandDown();
-            if (word.Hand is { } up && hand != up) { PutHandDown(); hand = up; send($"motion {up.On}"); }
+            if (word.HandDown) PutHandDown(force: true);
+            if (word.Hand is { } up && hand != up) { PutHandDown(); hand = up; send(ModelPose.Request(up.On)); }
             foreach (var (id, keys) in move ?? []) send($"anim {id} {keys}");
         }
         // The smug eyes bring their own little mouth: nothing else goes on it (a tongue would float outside).
@@ -241,9 +242,10 @@ internal sealed partial class Body
         if (hand == null && TakeHand?.Invoke() is { } held) hand = held;
     }
 
-    private void PutHandDown()
+    private void PutHandDown(bool force = false)
     {
-        if (hand is { } up) send($"motion {up.Off}");
+        if (hand is { } up) send(ModelPose.Request(up.Off));
+        else if (force) send(ModelPose.Request("neutral"));
         hand = null;
     }
 

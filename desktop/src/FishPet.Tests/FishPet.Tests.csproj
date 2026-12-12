@@ -16,6 +16,7 @@
     <Compile Include="../FishPet/Model.cs" Link="Model.cs" />
     <Compile Include="../FishPet/Settings.cs" Link="Settings.cs" />
     <Compile Include="../FishPet/ModelLibrary.cs" Link="ModelLibrary.cs" />
+    <Compile Include="../FishPet/Tools.cs" Link="Tools.cs" />
     <Compile Include="../FishPet/MotionDocument.cs" Link="MotionDocument.cs" />
     <Compile Include="../FishPet/SpeechSynthesis.cs" Link="SpeechSynthesis.cs" />
     <Compile Include="../FishPet/VoiceLibrary.cs" Link="VoiceLibrary.cs" />
