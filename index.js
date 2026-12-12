@@ -1,3 +1,4 @@
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { available, checkpoint, clearWant, consumeFloatingNotice, identity, matches, readConfig, readState, refreshBodyState, renderState, saveCare, saveDesireAxis, saveDesireEvent, saveFeel, saveWant, startDesire } from './store.js';
@@ -15,6 +16,34 @@ export const displayName = '鱼的身体';
 export const inject = ['agents', 'systemPrompt', 'tools'];
 const AUTO_DESIRE_EVENTS = new Set(['flirt', 'intimacy_expression']);
 const TOOL_DESIRE_EVENTS = DESIRE_EVENTS.filter(event => !AUTO_DESIRE_EVENTS.has(event));
+const PROMPT_DEBUG_LIMIT = 128 * 1024;
+
+function appendPromptDebug(dir, event, agent, context, details = {}) {
+  try {
+    if (readConfig(dir).promptDebug !== true) return;
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'debug.log');
+    const who = identity(agent);
+    const contextAgent = context?.agent;
+    const line = JSON.stringify({
+      at: new Date().toISOString(),
+      event,
+      sessionId: who.sessionId || null,
+      contextSessionId: contextAgent ? identity(contextAgent).sessionId || null : null,
+      contextAgentMatches: contextAgent ? contextAgent === agent : null,
+      ...details,
+    }) + '\n';
+    appendFileSync(file, line, 'utf8');
+    if (statSync(file).size > PROMPT_DEBUG_LIMIT) {
+      const contents = readFileSync(file);
+      const tail = contents.subarray(contents.length - 96 * 1024);
+      const newline = tail.indexOf(0x0a);
+      writeFileSync(file, newline < 0 ? tail : tail.subarray(newline + 1));
+    }
+  } catch {
+    // Prompt diagnostics must never prevent the body state from being injected.
+  }
+}
 
 // 自主生活：只在「今天已开着」或「上次没想完」时才提一句，平时不催、不排班。
 function todayKey(now) {
@@ -86,11 +115,24 @@ export function apply(ctx, config = {}) {
           mounted.push(agent.ctx.tools.register(fishpetTool(definition, fishpet, execution =>
             !stopped && attached.get(agent) === entry && execution?.agent === agent && allowed(agent))));
         }
-        mounted.push(agent.ctx.systemPrompt.section({
+        const guideSection = {
           name: 'lanxi-fishpet-guide', order: 8811,
-          text: () => stopped || attached.get(agent) !== entry || !entry.fishpetReady || !allowed(agent)
-            ? '' : FISHPET_PLUGIN_GUIDE,
-        }));
+          text: context => {
+            appendPromptDebug(dir, 'fishpet-guide-called', agent, context);
+            const reason = stopped ? 'stopped'
+              : attached.get(agent) !== entry ? 'detached'
+                : !entry.fishpetReady ? 'not-ready'
+                  : !allowed(agent) ? 'not-allowed' : '';
+            if (reason) {
+              appendPromptDebug(dir, 'fishpet-guide-empty', agent, context, { reason });
+              return '';
+            }
+            appendPromptDebug(dir, 'fishpet-guide-result', agent, context, { chars: FISHPET_PLUGIN_GUIDE.length });
+            return FISHPET_PLUGIN_GUIDE;
+          },
+        };
+        mounted.push(agent.ctx.systemPrompt.section(guideSection));
+        appendPromptDebug(dir, 'fishpet-guide-registered', agent, undefined, { order: guideSection.order });
       } catch (error) {
         for (const dispose of mounted.reverse()) { try { dispose?.(); } catch { } }
         throw error;
@@ -188,6 +230,7 @@ export function apply(ctx, config = {}) {
       const switches = JSON.stringify(readConfig(dir));
       const entry = { disposers, switches, seenInboxObjects: new WeakSet(), autoCarePending: new Set(), fishpetReady: false };
       attached.set(agent, entry);
+      appendPromptDebug(dir, 'agent-attached', agent);
       try {
         if (readConfig(dir).rememberEnabled !== false) startDesire(dir);
         if (typeof agent.ctx.on === 'function') {
@@ -239,12 +282,17 @@ export function apply(ctx, config = {}) {
             if (status === 'idle') void considerThought(agent, entry).catch(warn);
           }));
         }
-        disposers.push(agent.ctx.systemPrompt.section({
+        const bodySection = {
           name: 'lanxi-body-residue', order: 8810,
           text: context => {
+            appendPromptDebug(dir, 'body-section-called', agent, context);
             try {
               const same = attached.get(agent) === entry;
-              if (stopped || !same || !allowed(agent)) return '';
+              const reason = stopped ? 'stopped' : !same ? 'detached' : !allowed(agent) ? 'not-allowed' : '';
+              if (reason) {
+                appendPromptDebug(dir, 'body-section-empty', agent, context, { reason });
+                return '';
+              }
               const config = readConfig(dir);
               const now = Date.now();
               let current = readState(dir);
@@ -258,11 +306,24 @@ export function apply(ctx, config = {}) {
               const next = renderState(current, now, config, { floatingNotice });
               const autonomyLine = autonomyPrompt(readAutonomy(dir), Date.now());
               // 每次组装提供完整快照，预览或失败请求不能消耗下一轮状态。
-              return [next, autonomyLine].filter(Boolean).join('\n');
+              const text = [next, autonomyLine].filter(Boolean).join('\n');
+              appendPromptDebug(dir, 'body-section-result', agent, context, {
+                chars: text.length,
+                empty: text.length === 0,
+                hasBodyMarker: text.includes('【身体·此刻】'),
+              });
+              return text;
+            } catch (error) {
+              appendPromptDebug(dir, 'body-section-error', agent, context, {
+                error: String(error?.message ?? error).slice(0, 500),
+              });
+              warn();
+              return '';
             }
-            catch { warn(); return ''; }
           },
-        }));
+        };
+        disposers.push(agent.ctx.systemPrompt.section(bodySection));
+        appendPromptDebug(dir, 'body-section-registered', agent, undefined, { order: bodySection.order });
         // 直接使用宿主已核实的 ToolDefinition JSON Schema 契约，无第三方依赖。
         if (readConfig(dir).rememberEnabled !== false) disposers.push(agent.ctx.tools.register({
           name: 'lanxi_body_remember',
@@ -387,7 +448,12 @@ export function apply(ctx, config = {}) {
         throw e;
       }
       void mountFishPet(agent, entry);
-    } catch (e) { warn(e); }
+    } catch (e) {
+      appendPromptDebug(dir, 'agent-attach-failed', agent, undefined, {
+        error: String(e?.message ?? e).slice(0, 500),
+      });
+      warn(e);
+    }
   }
 
   function detach(agent, ending = false) {
@@ -395,6 +461,7 @@ export function apply(ctx, config = {}) {
     if (!entry) return;
     if (ending) finish(agent);
     attached.delete(agent);
+    appendPromptDebug(dir, 'agent-detached', agent, undefined, { ending });
     for (const d of entry.disposers.reverse()) { try { d?.(); } catch { warn(); } }
     updateFishPetKeepAlive();
   }

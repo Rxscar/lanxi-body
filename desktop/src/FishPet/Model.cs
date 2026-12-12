@@ -19,21 +19,6 @@ internal sealed record Shape(string Id, string Label, string? Body, float Zoom, 
     internal static Shape Find(string? id) => All.FirstOrDefault(shape => shape.Id == id) ?? All[0];
 }
 
-// What she wears stays on until it is changed, unlike her faces: label, then the model's expression.
-internal static class Outfit
-{
-    internal static readonly (string Label, string Expression)[] Clothes =
-    {
-        ("长裙", "裙子切换"), ("胸口衣服", "胸口衣服"), ("脱鞋", "脱鞋"), ("收起尾巴", "尾巴开关"),
-    };
-    internal static readonly (string Label, string Expression)[] Accessories =
-    {
-        ("黑框眼镜", "黑框眼镜"), ("单片眼镜", "单片眼镜"), ("钢盆", "钢盆"), ("兔牙", "兔牙"),
-    };
-    internal static string? Expression(string label) =>
-        Clothes.Concat(Accessories).FirstOrDefault(item => item.Label == label || item.Expression == label).Expression;
-}
-
 // Where things are. The plugin folder holds bin\ (this program), renderer\build\Release (the renderer each
 // user builds against their own Cubism SDK) and model\ (the model each user downloads from its author).
 internal static class Places

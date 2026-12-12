@@ -227,7 +227,10 @@ test('DSH 面板只把白名单桌宠操作转给本机桥接', async t => {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const calls = [];
   const handler = guiHandler({ agents: { list: () => [] } }, dir, {
-    async panel(operation, payload) { calls.push({ operation, payload }); return { scale: payload.scale }; },
+    async panel(operation, payload) {
+      calls.push({ operation, payload });
+      return operation === 'set-appearance' ? { shape: payload.shape } : { scale: payload.scale };
+    },
   });
   const send = async body => {
     let status;
@@ -244,8 +247,15 @@ test('DSH 面板只把白名单桌宠操作转给本机桥接', async t => {
   assert.deepEqual(await send({ action: 'desktop', operation: 'set-scale', payload: { scale: 1.5 } }), {
     status: 200, response: { scale: 1.5 },
   });
+  assert.deepEqual(await send({
+    action: 'desktop', operation: 'set-appearance',
+    payload: { shape: 'chibi', expressions: ['Coat', 'Blue Eyes'] },
+  }), { status: 200, response: { shape: 'chibi' } });
   assert.equal((await send({ action: 'desktop', operation: 'delete-everything', payload: {} })).status, 400);
-  assert.deepEqual(calls, [{ operation: 'set-scale', payload: { scale: 1.5 } }]);
+  assert.deepEqual(calls, [
+    { operation: 'set-scale', payload: { scale: 1.5 } },
+    { operation: 'set-appearance', payload: { shape: 'chibi', expressions: ['Coat', 'Blue Eyes'] } },
+  ]);
 });
 
 test('工作区绑定不要求会话 ID，保存旧绑定时迁移为工作区配置', t => {

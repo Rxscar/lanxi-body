@@ -161,7 +161,7 @@ function validateConfig(c) {
   if (c.enabled !== undefined && typeof c.enabled !== 'boolean') throw new Error('enabled 必须是布尔值');
   if (c.pausedUntil !== undefined && !validTime(c.pausedUntil)) throw new Error('暂停时间无效');
   if (c.timeEnabled !== undefined && typeof c.timeEnabled !== 'boolean') throw new Error('timeEnabled 必须是布尔值');
-  for (const key of ['rememberEnabled', 'speakEnabled', 'machineInPrompt']) {
+  for (const key of ['rememberEnabled', 'speakEnabled', 'machineInPrompt', 'promptDebug']) {
     if (c[key] !== undefined && typeof c[key] !== 'boolean') throw new Error(`${key} 必须是布尔值`);
   }
   if (c.autonomyThoughtEnabled !== undefined && typeof c.autonomyThoughtEnabled !== 'boolean') throw new Error('autonomyThoughtEnabled 必须是布尔值');
@@ -344,7 +344,7 @@ export function renderState(s, now = Date.now(), config = {}, opts = {}) {
     lines.push(`你住在这台机器上：${safeHost ? `${safeHost}，` : ''}${platformName}，落在 ${m.drive}。`);
   }
   if (hasBodyState) {
-    lines.unshift('身体状态是此刻真实的感受，会在相关情境中影响你的兴趣、语气、偏好和回应。你可以自然地表达感受、提出需要或选择行动；不必机械复述状态，也无需为了展示状态而做特定事情。');
+    lines.unshift('【身体·此刻】下面是你此刻真实的感受，会影响你的兴趣、语气和偏好。自然带着它说话就好，不用复述数值，也不用为了展示状态特意做点什么。');
   }
   return lines.filter(Boolean).join('\n');
 }

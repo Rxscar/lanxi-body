@@ -669,7 +669,7 @@ public:
         auto entry = motions.find(name);
         if (entry == motions.end()) return false;
         if (name == "IDLE") _motionManager->StartMotionPriority(entry->second, false, 1);
-        else waitingGestures.push_back(entry->second);
+        else gestures->StartMotionPriority(entry->second, false, 3);
         return true;
     }
 
@@ -895,6 +895,18 @@ void Exec(const std::string& line, Pet& pet, View& view)
     std::istringstream input(line);
     std::string command, a, b, c;
     input >> command;
+    if (command == "exp")
+    {
+        std::string arguments;
+        std::getline(input >> std::ws, arguments);
+        const auto separator = arguments.find_last_of(' ');
+        if (separator == std::string::npos || separator == 0) return;
+        const std::string name = arguments.substr(0, separator);
+        const std::string enabled = arguments.substr(separator + 1);
+        if (enabled != "0" && enabled != "1") return;
+        if (!pet.SetExpression(name, enabled == "1")) fprintf(stderr, "没有这个表情: %s\n", name.c_str());
+        return;
+    }
     if (command == "motion")
     {
         std::string name;
@@ -903,9 +915,8 @@ void Exec(const std::string& line, Pet& pet, View& view)
         return;
     }
     input >> a >> b >> c;
-    if (command == "exp") { if (!pet.SetExpression(a, b != "0")) fprintf(stderr, "没有这个表情: %s\n", a.c_str()); }
     // A held value that is already showing moves over to the new one instead of jumping there.
-    else if (command == "set")
+    if (command == "set")
     {
         const bool shown = pet.holds.count(a) && pet.holds[a].weight >= 0.01f;
         Hold& hold = pet.holds[a];

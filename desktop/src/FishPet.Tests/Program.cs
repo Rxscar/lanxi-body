@@ -11,6 +11,7 @@ VerifyWhatHerBodyTellsHer();
 VerifyHttpHealthIdentity();
 await VerifyParentProcessGuard();
 VerifyUpdateReminders();
+VerifyAppearanceSelection();
 VerifyMotionDocuments();
 VerifyModelManagement();
 await VerifySpeechSynthesis();
@@ -543,6 +544,39 @@ void VerifyModelManagement()
         Check(rejected, "motion ZIP import rejects directory traversal");
     }
     finally { Directory.Delete(temp, recursive: true); }
+}
+
+void VerifyAppearanceSelection()
+{
+    Check(Shape.All.Select(item => item.Id).SequenceEqual(["small", "chibi", "full"]),
+        "the panel exposes all three supported desktop pet forms");
+    string root = Path.Combine(Path.GetTempPath(), "fishpet-expressions-" + Guid.NewGuid().ToString("N"));
+    string firstModel = Path.Combine(root, "first", "model.model3.json");
+    string secondModel = Path.Combine(root, "second", "model.model3.json");
+    Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(firstModel)!, "Exp3"));
+    Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(secondModel)!, "Exp3"));
+    try
+    {
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(firstModel)!, "Exp3", "Long Coat.exp3.json"), "{}");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(firstModel)!, "Exp3", "Bright Eyes.exp3.json"), "{}");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(secondModel)!, "Exp3", "Blue Dress.exp3.json"), "{}");
+        var firstAvailable = ModelLibrary.Expressions(firstModel);
+        Check(firstAvailable.Select(item => item.Name).Order().SequenceEqual(["Bright Eyes", "Long Coat"]),
+            "model differences are discovered from the current model Exp3 folder, including names with spaces");
+
+        var settings = new Settings();
+        settings.SetExpressions(firstModel, ["Long Coat", "Bright Eyes", "Long Coat"]);
+        settings.SetExpressions(secondModel, ["Blue Dress"]);
+        Check(settings.ExpressionsFor(firstModel).Order().SequenceEqual(["Bright Eyes", "Long Coat"]) &&
+            settings.ExpressionsFor(secondModel).SequenceEqual(["Blue Dress"]),
+            "each model keeps its own selected differences");
+
+        bool unknownRejected = false;
+        try { ModelLibrary.NormalizeExpressions(["outside-expression"], firstAvailable); }
+        catch (ArgumentException error) { unknownRejected = error.Message.Contains("差分列表", StringComparison.Ordinal); }
+        Check(unknownRejected, "panel selections reject expression commands not declared by the current model");
+    }
+    finally { Directory.Delete(root, recursive: true); }
 }
 
 void VerifyMotionDocuments()

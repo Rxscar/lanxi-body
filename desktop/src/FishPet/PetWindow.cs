@@ -105,7 +105,7 @@ internal sealed class PetWindow : Window
             settings.BodyStateFile == "" ? null : settings.BodyStateFile,
             settings.EmotionStateFile == "" ? null : settings.EmotionStateFile,
             Places.Log);
-        behavior = new Behavior(Send, () => [.. settings.Outfit, .. body.Overlays], new Random()) { HandBusy = () => body.HandUp, Ended = body.Restore };
+        behavior = new Behavior(Send, () => [.. settings.ExpressionsFor(model), .. body.Overlays], new Random()) { HandBusy = () => body.HandUp, Ended = body.Restore };
         body.TakeHand = behavior.GiveUpHand;
         ApplySize();
         Place();
@@ -169,7 +169,7 @@ internal sealed class PetWindow : Window
         player = started;
         lastLeft = Left; lastTop = Top;
         var dpi = VisualTreeHelper.GetDpi(this);
-        started.Start(model, settings.MotionLibraryFor(model), Shape, settings.Outfit,
+        started.Start(model, settings.MotionLibraryFor(model), Shape, settings.ExpressionsFor(model),
             (int)(Width * dpi.DpiScaleX), (int)(Height * dpi.DpiScaleY), settings.Fps);
         body.Forget(); silent = null; relaxAt = null;
         behavior.Resume(DateTime.UtcNow, settings.IdleSeconds);
@@ -237,6 +237,13 @@ internal sealed class PetWindow : Window
             available = true,
             activeModel,
             scale = settings.Scale,
+            appearance = new
+            {
+                shape = settings.Shape,
+                shapes = FishPet.Shape.All.Select(item => new { id = item.Id, label = item.Label }).ToArray(),
+                enabledExpressions = settings.ExpressionsFor(activeModel),
+                expressions = ModelLibrary.Expressions(activeModel).Select(item => new { name = item.Name }).ToArray(),
+            },
             models = ModelLibrary.Models().Select(item => new { path = item.Path, name = item.Name, builtInMotions = item.BuiltInMotions }).ToArray(),
             motionLibraries = ModelLibrary.MotionLibraries().Select(item => new { path = item.Path, name = item.Name, motions = item.Motions }).ToArray(),
             activeMotionLibrary = motionLibrary,
@@ -279,6 +286,8 @@ internal sealed class PetWindow : Window
                 await Dispatcher.InvokeAsync(() => SetScale(scale)).Task;
                 return await Dispatcher.InvokeAsync(PanelState).Task;
             }
+            case "set-appearance":
+                return await SetPanelAppearanceAsync(args);
             case "apply-model":
             case "apply-motion":
             {
@@ -340,6 +349,25 @@ internal sealed class PetWindow : Window
             default:
                 throw new ArgumentException("不支持这个桌宠面板操作。");
         }
+    }
+
+    private async Task<object> SetPanelAppearanceAsync(JsonElement args)
+    {
+        string shapeId = RequiredPanelText(args, "shape", 40);
+        var shape = FishPet.Shape.All.FirstOrDefault(item => item.Id == shapeId)
+            ?? throw new ArgumentException("请选择一个可用的桌宠形态。");
+        string? activeModel = await Dispatcher.InvokeAsync(() => model).Task;
+        if (activeModel == null) throw new InvalidOperationException("还没有正在使用的模型。");
+        var available = ModelLibrary.Expressions(activeModel);
+        string arrayName = args.TryGetProperty("expressions", out _) ? "expressions" : "wearing";
+        string[] selected = RequiredPanelStringArray(args, arrayName, available);
+
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (settings.Shape != shape.Id) SetShape(shape.Id);
+            SetModelExpressions(selected);
+        }).Task;
+        return await Dispatcher.InvokeAsync(PanelState).Task;
     }
 
     private async Task<object> SavePanelSpeechAsync(JsonElement args, CancellationToken token)
@@ -501,6 +529,21 @@ internal sealed class PetWindow : Window
             string.IsNullOrWhiteSpace(item.GetString()) || item.GetString()!.Length > maximum)
             throw new ArgumentException($"{name} 需要 1–{maximum} 个字符。");
         return item.GetString()!;
+    }
+
+    private static string[] RequiredPanelStringArray(JsonElement value, string name, IReadOnlyCollection<ModelExpression> available)
+    {
+        if (!value.TryGetProperty(name, out var item) || item.ValueKind != JsonValueKind.Array ||
+            item.GetArrayLength() > available.Count)
+            throw new ArgumentException($"{name} 必须是有效的差分列表。");
+        var expressions = new List<string>();
+        foreach (var entry in item.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(entry.GetString()))
+                throw new ArgumentException($"{name} 必须只包含当前模型的差分名称。");
+            expressions.Add(entry.GetString()!);
+        }
+        return ModelLibrary.NormalizeExpressions(expressions, available);
     }
 
     private static string? OptionalPanelText(JsonElement value, string name, int maximum)
@@ -781,7 +824,7 @@ internal sealed class PetWindow : Window
         // The window also gets clicks on her faint edges, which count as missing her.
         var at = e.GetPosition(this);
         if (VisualTreeHelper.HitTest(image, at) == null) return;
-        var zone = Behavior.Zone(Shape.Id, at.X / Width, at.Y / Height, settings.Outfit);
+        var zone = Behavior.Zone(Shape.Id, at.X / Width, at.Y / Height, settings.ExpressionsFor(model));
         behavior.Click(zone, DateTime.UtcNow, at.X / Width < .5 ? 1 : -1);
         Happened("click", new { zone, reaction = behavior.Showing });
     }
@@ -1104,11 +1147,13 @@ internal sealed class PetWindow : Window
                 behavior.Activity(kind, active.GetBoolean());
                 return Tools.Text(new { kind, active = active.GetBoolean() });
             case "dress":
-                foreach (var label in Tools.Texts(args, "wear").Concat(Tools.Texts(args, "remove")))
-                    if (Outfit.Expression(label) == null) throw new ArgumentException("没有“" + label + "”。衣服和配饰见 dress 的说明。");
-                foreach (var label in Tools.Texts(args, "wear")) Dress(Outfit.Expression(label)!, true);
-                foreach (var label in Tools.Texts(args, "remove")) Dress(Outfit.Expression(label)!, false);
-                return Tools.Text(new { wearing = Wearing() });
+                if (model == null) throw new InvalidOperationException("还没有正在使用的模型。");
+                var availableExpressions = ModelLibrary.Expressions(model);
+                foreach (var expressionName in Tools.Texts(args, "wear").Concat(Tools.Texts(args, "remove")))
+                    ModelLibrary.NormalizeExpressions([expressionName], availableExpressions);
+                foreach (var expressionName in Tools.Texts(args, "wear")) SetModelExpression(expressionName, true);
+                foreach (var expressionName in Tools.Texts(args, "remove")) SetModelExpression(expressionName, false);
+                return Tools.Text(new { expressions = Wearing() });
             case "get_state":
                 return Tools.Text(State());
             case "update_settings":
@@ -1152,24 +1197,39 @@ internal sealed class PetWindow : Window
         }
     }
 
-    private void Dress(string expression, bool worn)
+    private void SetModelExpression(string expression, bool enabled)
     {
-        settings.Outfit = worn ? settings.Outfit.Append(expression).Distinct().ToArray() : settings.Outfit.Where(item => item != expression).ToArray();
-        Send($"exp {expression} {(worn ? 1 : 0)}");
+        string[] selected = settings.ExpressionsFor(model);
+        bool alreadyEnabled = selected.Contains(expression, StringComparer.Ordinal);
+        if (alreadyEnabled == enabled) return;
+        SetModelExpressions(enabled
+            ? [.. selected, expression]
+            : selected.Where(item => item != expression).ToArray());
+    }
+
+    private void SetModelExpressions(IEnumerable<string> selected)
+    {
+        string[] expressions = ModelLibrary.NormalizeExpressions(selected, ModelLibrary.Expressions(model));
+        string[] previous = settings.ExpressionsFor(model);
+        foreach (string expression in previous.Where(item => !expressions.Contains(item, StringComparer.Ordinal)))
+            Send($"exp {expression} 0");
+        foreach (string expression in expressions.Where(item => !previous.Contains(item, StringComparer.Ordinal)))
+            Send($"exp {expression} 1");
+        settings.SetExpressions(model, expressions);
         behavior.UpdateGlasses();
         settings.Save();
     }
 
-    private string[] Wearing() => Outfit.Clothes.Concat(Outfit.Accessories).Where(item => settings.Outfit.Contains(item.Expression)).Select(item => item.Label).ToArray();
+    private string[] Wearing() => settings.ExpressionsFor(model);
 
     private object State() => new
     {
-        shape = settings.Shape, shapeLabel = Shape.Label, wearing = Wearing(), fps = settings.Fps, scale = settings.Scale, bubble_scale = settings.BubbleScale, bubble_seconds = settings.BubbleSeconds,
+        shape = settings.Shape, shapeLabel = Shape.Label, expressions = Wearing(), fps = settings.Fps, scale = settings.Scale, bubble_scale = settings.BubbleScale, bubble_seconds = settings.BubbleSeconds,
         hide_on_fullscreen = settings.HideOnFullscreen, hidden_for_fullscreen = hiddenForFullscreen, follow_mouse = settings.FollowMouse,
         check_updates = settings.CheckUpdates,
         update = updates.Latest is { } found ? new { current = found.Current, latest = found.Latest, behind = found.Behind, changes = found.Changes, guide = found.Guide } : null,
         idle_seconds = settings.IdleSeconds, position = new { Left, Top }, saying = speech.IsSaying, reaction = behavior.Showing, trouble,
-        clothes = Outfit.Clothes.Select(item => item.Label).ToArray(), accessories = Outfit.Accessories.Select(item => item.Label).ToArray(),
+        availableExpressions = ModelLibrary.Expressions(model).Select(item => item.Name).ToArray(),
     };
 
     [StructLayout(LayoutKind.Sequential)]

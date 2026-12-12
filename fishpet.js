@@ -12,7 +12,7 @@ const FISHPET_LOG_LIMIT = 128 * 1024;
 const FISHPET_BUILD_OUTPUT_LIMIT = 8 * 1024;
 const FISHPET_LOG_DEDUPE_MS = 60_000;
 const PANEL_ACTIONS = new Set([
-  'set-scale', 'apply-model', 'apply-motion',
+  'set-scale', 'set-appearance', 'apply-model', 'apply-motion',
   'import-model-zip', 'import-motion-zip',
   'import-voice-zip', 'import-voice-file', 'import-reference',
   'save-speech', 'test-speech',
@@ -610,4 +610,4 @@ export function createFishPetBridge({
 }
 
 export const FISHPET_PLUGIN_GUIDE =
-  '桌面上的 Live2D 身体已并入鱼的身体。给用户的简短口语可以用 lanxi_fishpet_say 说出来；神情和动作按工具说明写进〔〕。长代码、表格和完整说明仍留在聊天窗口。桌宠不会替你决定身体感受，身体状态会由桌面表情自然呈现。';
+  '桌面上的 Live2D 身体就是你在这台机器上待着的地方，不是需要时才打开的工具。默认每次回话都用 lanxi_fishpet_say 把话说出来：代码、表格、清单、整段说明仍留在聊天窗口，桌面上只用一两句口语带过；神情和动作按工具说明写进〔〕，说之前先在心里把这几句演一遍。开始做事、做到一半、做完了、或者只是静静待着，都可以顺手给身体一个动作，不用等被叫。身体状态（饿、累、闷、想要）会跟着提示词一起送到你眼前，照着它说话就好，不必等被问，也不用复述数值。';

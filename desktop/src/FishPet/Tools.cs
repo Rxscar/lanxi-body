@@ -25,7 +25,6 @@ internal static class Tools
         new { type = "text", text = JsonSerializer.Serialize(metadata) },
         new { type = "image", mimeType = dataUrl[5..dataUrl.IndexOf(';')], data = dataUrl[(dataUrl.IndexOf(',') + 1)..] } } };
 
-    private static string Labels((string Label, string Expression)[] items) => string.Join("、", items.Select(item => item.Label));
     // Where the agent finds the words for its body: the descriptions name it in full, wherever the plugin was put.
     internal static string BodyGuide => System.IO.Path.Combine(Places.Root, "prompt", "身体说明.md");
     // The guide's version, so an agent whose persona holds an older copy sees it in the say description.
@@ -47,10 +46,9 @@ internal static class Tools
             """{"which":{"type":"integer","minimum":1,"maximum":20}}""", []),
         Tool("set_activity", "你开始或做完一件要盯着看的事（看视频、读文章、写东西……kind 随便起个名字）。有事在做时你会戴上黑框眼镜，全做完才摘；" +
             "用户自己给你戴着眼镜时不叠戴、也不摘。", """{"kind":{"type":"string","minLength":1,"maxLength":40},"active":{"type":"boolean"}}""", ["kind", "active"]),
-        Tool("dress", "换衣服、戴或摘配饰，会一直保持、下次启动也记得。衣服：" + Labels(Outfit.Clothes) + "；配饰：" + Labels(Outfit.Accessories) +
-            "（兔牙张嘴时才看得到）。wear 是要穿戴上的，remove 是要脱掉摘下的。返回现在穿戴着的。",
+        Tool("dress", "开关当前 Live2D 模型自带的差分或表情，会一直保持、下次启动也记得。名称从 get_state 返回的 availableExpressions 里照抄；不同模型会有不同名称。wear 是要打开的，remove 是要关闭的。返回现在打开的表达式。",
             """{"wear":{"type":"array","items":{"type":"string"}},"remove":{"type":"array","items":{"type":"string"}}}""", []),
-        Tool("get_state", "读你现在的状态和设置：体型、穿戴、帧率、大小、气泡大小和停多久、全屏时藏不藏（现在是不是正藏着）、视线是否跟着鼠标、空闲小动作的间隔、窗口位置、是否正在说话；" +
+        Tool("get_state", "读你现在的状态和设置：形态、当前开启的模型表达式、当前模型可用的差分名称（availableExpressions）、帧率、大小、气泡大小和停多久、全屏时藏不藏（现在是不是正藏着）、视线是否跟着鼠标、空闲小动作的间隔、窗口位置、是否正在说话；" +
             "插件有新版本时 update 里写着落后几处改动、各是什么。", "{}"),
         Tool("update_settings", "改设置，只改给了的项，保存下来。shape 体型：small（小只，默认）、chibi（Q 版）、full（全身）；fps 帧率：30、60、90、120；" +
             "scale 大小 0.25–3；bubble_scale 气泡大小 0.5–2（字和气泡一起缩放，跟 scale 无关）；bubble_seconds 说完后气泡停多久：0 按字数自动（5–20 秒，默认），" +

@@ -104,6 +104,10 @@ window.__ModuleLoader__.load({
       const [editor, setEditor] = React.useState(null);
       const [sourcePath, setSourcePath] = React.useState('');
       const [newParameter, setNewParameter] = React.useState('');
+      const [appearanceShape, setAppearanceShape] = React.useState('');
+      const [appearanceExpressions, setAppearanceExpressions] = React.useState(null);
+      const selectedShape = appearanceShape || pet?.appearance?.shape || '';
+      const selectedExpressions = appearanceExpressions ?? pet?.appearance?.enabledExpressions ?? [];
 
       const desktop = React.useCallback(async (operation, payload = {}) =>
         api('POST', { action: 'desktop', operation, payload }), []);
@@ -113,6 +117,8 @@ window.__ModuleLoader__.load({
         setMotionPath(next.activeMotionLibrary || '');
         setScale(next.scale ?? 1);
         setSpeech(next.speech ? { ...next.speech } : null);
+        setAppearanceShape(next.appearance?.shape || '');
+        setAppearanceExpressions(next.appearance?.enabledExpressions ? [...next.appearance.enabledExpressions] : null);
       };
       const loadPet = React.useCallback(async () => {
         setError('');
@@ -177,6 +183,14 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setNotice('');
         try { acceptState(await desktop('set-scale', { scale: Number(scale) })); setNotice('桌宠大小已应用。'); }
         catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+      };
+      const saveAppearance = async () => {
+        setBusy(true); setError(''); setNotice('');
+        try {
+          acceptState(await desktop('set-appearance', { shape: selectedShape, expressions: selectedExpressions }));
+          setNotice('桌宠形态和模型差分已应用。');
+        } catch (e) { setError(e.message); }
         finally { setBusy(false); }
       };
       const applyModel = async () => {
@@ -316,6 +330,32 @@ window.__ModuleLoader__.load({
           h('p', { className: 'lb-muted' }, error ? '桌宠管理接口没有连接。确认桌宠构建完成后，点击刷新重试。' : '正在读取桌宠设置…'),
           h('button', { className: 'lb-button', disabled: busy, onClick: () => void loadPet() }, '刷新桌宠状态'))
           : tab === 'model' ? h(React.Fragment, null,
+            h('section', { className: 'lb-section' },
+              h('h3', null, '桌宠形态与模型差分'),
+              h('div', { className: 'lb-row' },
+                h('div', { className: 'lb-field' },
+                  h('label', null, '桌宠形态'),
+                  h('select', {
+                    value: selectedShape, disabled: busy,
+                    onChange: e => setAppearanceShape(e.target.value),
+                  }, ...(pet.appearance?.shapes || []).map(item => h('option', { key: item.id, value: item.id }, item.label)))),
+                h('button', { className: 'lb-button', disabled: busy || !selectedShape, onClick: () => void saveAppearance() }, '应用形态和差分')),
+              h('h4', null, '当前模型的差分与表情'),
+              h('p', { className: 'lb-muted' }, '开关按当前模型 Exp3 文件自动列出，名称就是文件名。不同模型的选择分别保存；这里只切换显示，不会改模型文件。'),
+              pet.appearance?.expressions?.length
+                ? h('div', { className: 'lb-grid' }, ...pet.appearance.expressions.map(item =>
+                  h('label', { className: 'lb-switch', key: item.name, title: item.name },
+                    h('span', null, item.name),
+                  h('input', {
+                    type: 'checkbox', checked: selectedExpressions.includes(item.name), disabled: busy,
+                    onChange: e => setAppearanceExpressions(current => {
+                      const selected = current ?? pet.appearance?.enabledExpressions ?? [];
+                      return e.target.checked
+                        ? [...selected, item.name]
+                        : selected.filter(expression => expression !== item.name);
+                    }),
+                  }))))
+                : h('p', { className: 'lb-muted' }, '当前模型没有可切换的 Exp3 差分文件。')),
             h('section', { className: 'lb-section' },
               h('h3', null, '模型'),
               h('p', { className: 'lb-muted' }, pet.models?.length ? `桌宠当前使用：${pet.models.find(item => item.path === pet.activeModel)?.name || '未识别模型'}` : '还没有可用模型。导入一个包含 Live2D 模型文件的 ZIP 包开始设置。'),

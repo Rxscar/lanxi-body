@@ -13,6 +13,7 @@ namespace FishPet;
 
 internal sealed record ModelEntry(string Path, string Name, int BuiltInMotions);
 internal sealed record MotionLibraryEntry(string Path, string Name, int Motions);
+internal sealed record ModelExpression(string Name);
 internal sealed record ModelParameter(string Id, double Minimum, double Default, double Maximum)
 {
     internal string Label => $"{Id}  ({Minimum:0.##} – {Maximum:0.##})";
@@ -35,6 +36,39 @@ internal static class ModelLibrary
             .Select(path => new ModelEntry(Path.GetFullPath(path), ModelName(path), CountMotions(Path.Combine(Path.GetDirectoryName(path)!, "Animation"))))
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
+    }
+
+    // The renderer loads every expression in this folder and addresses it by filename, so the panel
+    // uses that same list instead of assuming a particular model's wardrobe or labels.
+    internal static IReadOnlyList<ModelExpression> Expressions(string? modelFile)
+    {
+        if (string.IsNullOrWhiteSpace(modelFile)) return [];
+        string? modelFolder = Path.GetDirectoryName(Path.GetFullPath(modelFile));
+        if (modelFolder == null) return [];
+        string expressionFolder = Path.Combine(modelFolder, "Exp3");
+        if (!Directory.Exists(expressionFolder)) return [];
+
+        const string suffix = ".exp3.json";
+        return Directory.EnumerateFiles(expressionFolder, "*.exp3.json", SearchOption.TopDirectoryOnly)
+            .Select(path => Path.GetFileName(path))
+            .Where(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            .Select(file => file[..^suffix.Length])
+            .Where(name => !string.IsNullOrWhiteSpace(name) && name == name.Trim() &&
+                name.Length <= 200 && !name.Any(char.IsControl))
+            .Distinct(StringComparer.Ordinal)
+            .Select(name => new ModelExpression(name))
+            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+    }
+
+    internal static string[] NormalizeExpressions(IEnumerable<string> expressions, IReadOnlyCollection<ModelExpression> available)
+    {
+        var allowed = available.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
+        var selected = expressions.Distinct(StringComparer.Ordinal).ToArray();
+        if (selected.Any(expression => string.IsNullOrWhiteSpace(expression) || expression != expression.Trim() || expression.Any(char.IsControl) ||
+            expression.Length > 200 || !allowed.Contains(expression)))
+            throw new ArgumentException("差分列表包含当前模型没有的表达式。");
+        return selected;
     }
 
     internal static IReadOnlyList<MotionLibraryEntry> MotionLibraries()

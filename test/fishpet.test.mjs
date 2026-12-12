@@ -104,6 +104,10 @@ test('桌宠桥只从本机 api.json 读取口令，并转接说话工具', asyn
   assert.deepEqual(JSON.parse(requests.find(item => item.url.endsWith('/panel/action')).options.body), {
     action: 'set-scale', payload: { scale: 1.5 },
   });
+  assert.deepEqual(await bridge.panel('set-appearance', { shape: 'full', expressions: ['Smile'] }), { scale: 1.5 });
+  assert.deepEqual(JSON.parse(requests.filter(item => item.url.endsWith('/panel/action')).at(-1).options.body), {
+    action: 'set-appearance', payload: { shape: 'full', expressions: ['Smile'] },
+  });
   assert.deepEqual(await bridge.panel('play-motion', { sourcePath: 'C:\\models\\motion.motion3.json' }), { scale: 1.5 });
   assert.deepEqual(JSON.parse(requests.filter(item => item.url.endsWith('/panel/action')).at(-1).options.body), {
     action: 'play-motion', payload: { sourcePath: 'C:\\models\\motion.motion3.json' },

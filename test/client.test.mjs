@@ -67,6 +67,12 @@ test('桌宠管理页签在 DSH 设置面板内提供模型、动作编辑和语
 
   const pet = {
     activeModel: 'model-path', scale: 1, activeMotionLibrary: null,
+    appearance: {
+      shape: 'small',
+      shapes: [{ id: 'small', label: '小只' }, { id: 'chibi', label: 'Q 版' }, { id: 'full', label: '全身' }],
+      enabledExpressions: ['Long Coat'],
+      expressions: [{ name: 'Long Coat' }, { name: 'Bright Eyes' }],
+    },
     models: [{ path: 'model-path', name: '大肥鱼', builtInMotions: 2 }],
     motionLibraries: [{ path: 'motion-path', name: '附加动作', motions: 1 }],
     motionFiles: [{ path: 'motion-file', name: '待机.motion3.json', source: '模型自带' }],
@@ -87,6 +93,15 @@ test('桌宠管理页签在 DSH 设置面板内提供模型、动作编辑和语
   };
 
   const modelTab = renderPet('model');
+  assert.match(text(modelTab), /桌宠形态与模型差分/);
+  assert.match(text(modelTab), /桌宠形态/);
+  assert.match(text(modelTab), /应用形态和差分/);
+  assert.match(text(modelTab), /当前模型的差分与表情/);
+  assert.match(text(modelTab), /Bright Eyes/);
+  assert.ok(descendants(modelTab).some(node => node.type === 'select' &&
+    node.children.some(child => child?.props?.value === 'chibi')));
+  assert.ok(descendants(modelTab).some(node => node.type === 'input' && node.props.type === 'checkbox' &&
+    node.props.checked));
   assert.match(text(modelTab), /桌宠大小/);
   assert.match(text(modelTab), /导入模型 ZIP/);
   assert.ok(descendants(modelTab).some(node => node.type === 'input' && node.props.type === 'range'));

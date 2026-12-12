@@ -11,7 +11,10 @@ namespace FishPet;
 internal sealed class Settings
 {
     public string Shape { get; set; } = "small";
+    // Kept to read settings saved by earlier FishPet builds. It only migrates to the original bundled
+    // model; new choices are stored per model so expressions never carry over to another character.
     public string[] Outfit { get; set; } = [];
+    public Dictionary<string, string[]> ModelExpressions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int Fps { get; set; } = 60;
     public double Scale { get; set; } = 1;
     public string ModelPath { get; set; } = "";
@@ -66,7 +69,21 @@ internal sealed class Settings
     internal Settings Checked()
     {
         Shape = FishPet.Shape.Find(Shape).Id;
-        Outfit = (Outfit ?? []).Where(item => FishPet.Outfit.Expression(item) != null).Select(item => FishPet.Outfit.Expression(item)!).Distinct().ToArray();
+        Outfit = (Outfit ?? []).Where(item => !string.IsNullOrWhiteSpace(item) && item.Length <= 200 && !item.Any(char.IsControl))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var expressions = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in ModelExpressions ?? new Dictionary<string, string[]>())
+        {
+            if (string.IsNullOrWhiteSpace(item.Key)) continue;
+            try
+            {
+                string path = Path.GetFullPath(item.Key);
+                expressions[path] = (item.Value ?? []).Where(name => !string.IsNullOrWhiteSpace(name) &&
+                    name.Length <= 200 && !name.Any(char.IsControl)).Distinct(StringComparer.Ordinal).ToArray();
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or NotSupportedException or System.Security.SecurityException) { }
+        }
+        ModelExpressions = expressions;
         if (!FpsChoices.Contains(Fps)) Fps = 60;
         Scale = Math.Clamp(double.IsFinite(Scale) ? Scale : 1, .25, 3);
         BubbleScale = Math.Clamp(double.IsFinite(BubbleScale) && BubbleScale > 0 ? BubbleScale : 1, .5, 2);
@@ -90,6 +107,35 @@ internal sealed class Settings
         SpeechGptWeightsPath = Clean(SpeechGptWeightsPath, 2000);
         SpeechSovitsWeightsPath = Clean(SpeechSovitsWeightsPath, 2000);
         return this;
+    }
+
+    internal string[] ExpressionsFor(string? modelFile)
+    {
+        if (string.IsNullOrWhiteSpace(modelFile)) return [];
+        string path = Path.GetFullPath(modelFile);
+        var available = ModelLibrary.Expressions(path);
+        var names = available.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
+        var saved = ModelExpressions.FirstOrDefault(item => string.Equals(
+            Path.GetFullPath(item.Key), path, StringComparison.OrdinalIgnoreCase));
+        if (saved.Value != null)
+            return saved.Value.Where(names.Contains).Distinct(StringComparer.Ordinal).ToArray();
+
+        // Migrate old wardrobe settings only for the bundled model they belonged to.
+        return string.Equals(Path.GetFileName(path), Places.ModelFile, StringComparison.OrdinalIgnoreCase)
+            ? Outfit.Where(names.Contains).Distinct(StringComparer.Ordinal).ToArray()
+            : [];
+    }
+
+    internal void SetExpressions(string? modelFile, IEnumerable<string> selected)
+    {
+        if (string.IsNullOrWhiteSpace(modelFile)) throw new InvalidOperationException("还没有正在使用的模型。");
+        string path = Path.GetFullPath(modelFile);
+        string[] normalized = ModelLibrary.NormalizeExpressions(selected, ModelLibrary.Expressions(path));
+        foreach (var key in ModelExpressions.Keys.Where(key =>
+            string.Equals(Path.GetFullPath(key), path, StringComparison.OrdinalIgnoreCase)).ToArray())
+            ModelExpressions.Remove(key);
+        ModelExpressions[path] = normalized;
+        Outfit = [];
     }
 
     private static string Clean(string? value, int maximum) =>

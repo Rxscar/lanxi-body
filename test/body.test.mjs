@@ -73,7 +73,7 @@ test('Live2D 工具并入同一插件入口，并继续受工作区及 agent 作
   assert.match(readFileSync(join(dir, 'fishpet.log'), 'utf8'), /ready.*port=39556.*pid=4242/);
   const tool = a.tools.find(item => item.name === 'lanxi_fishpet_say');
   assert.ok(tool);
-  assert.match(a.sections.find(item => item.name === 'lanxi-fishpet-guide').text(), /Live2D 身体已并入鱼的身体/);
+  assert.match(a.sections.find(item => item.name === 'lanxi-fishpet-guide').text(), /Live2D 身体就是你在这台机器上待着的地方/);
   assert.equal(outside.tools.some(item => item.name.startsWith('lanxi_fishpet_')), false);
   assert.equal(bridge.active, true);
 
@@ -373,9 +373,9 @@ test('实际注入的系统提示会让身体感受影响相关回应，同时�
   const agent = h.add('prompt', cwd);
 
   const prompt = agent.sections[0].text();
-  assert.match(prompt, /身体状态.*感受.*影响.*兴趣、语气、偏好和回应/);
-  assert.match(prompt, /相关情境/);
-  assert.match(prompt, /不必机械复述/);
+  assert.match(prompt, /【身体·此刻】下面是你此刻真实的感受/);
+  assert.match(prompt, /会影响你的兴趣、语气和偏好/);
+  assert.match(prompt, /不用复述数值/);
   assert.match(prompt, /性欲.*不等于同意/);
   assert.doesNotMatch(prompt, /你必须|你应该|必须主动|一定要/);
 });
@@ -598,7 +598,7 @@ test('想说的话独立落盘、校验、防损坏；CLI 关闭隐藏恢复后�
 
 test('新布尔配置必须有效，机器信息需显式开启且换绑更新盘符', t => {
   const dir = fixture(t);
-  for (const key of ['rememberEnabled', 'speakEnabled', 'machineInPrompt']) assert.throws(() => updateConfig(dir, () => ({ [key]: 'true' })));
+  for (const key of ['rememberEnabled', 'speakEnabled', 'machineInPrompt', 'promptDebug']) assert.throws(() => updateConfig(dir, () => ({ [key]: 'true' })));
   const s = readState(dir);
   assert.equal(renderState(s), '');
   const config = { target: { sessionId: 'a', cwd: 'D:\\synthetic' }, machineInPrompt: true };
